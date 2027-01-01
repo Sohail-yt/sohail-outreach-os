@@ -816,8 +816,15 @@
           }
           let contactName = '';
           for (let j = i; j >= Math.max(0, i - 12); j--) {
-            const match = lines[j].match(nameLine);
-            if (match) { contactName = match[1].replace(/-{2,}/g, '—').trim(); break; }
+            const linked = lines[j].match(nameLine);
+            if (linked) { contactName = linked[1].replace(/-{2,}/g, '—').trim(); break; }
+            const beforeEmail = lines[j].split(emailRaw)[0].replace(/^[-•*]+\s*/, '').replace(/[|,·—–-]+\s*$/, '').trim();
+            const candidate = beforeEmail.replace(/\s+/g, ' ');
+            const words = candidate.split(' ').filter(Boolean);
+            const looksLikeName = words.length >= 2 && words.length <= 4 &&
+              words.every(word => /^[A-Z][A-Za-z'’.-]+$/.test(word)) &&
+              !roleLine.test(candidate) && !/\b(?:Inc|LLC|Ltd|Company|Founder|Co-Founder|CEO|CTO|Manager|Recruiter|Engineer)\b/i.test(candidate);
+            if (looksLikeName) { contactName = candidate; break; }
           }
           if (!contactName) {
             const local = email.split('@')[0].replace(/[._-]+/g, ' ').replace(/\d+/g, '').trim();
@@ -962,6 +969,7 @@
       const [followUpDraftForm, setFollowUpDraftForm] = useState({ subject: '', body: '' });
       const [editingOutreach, setEditingOutreach] = useState(null);
       const [outreachDraftForm, setOutreachDraftForm] = useState({ subject: '', body: '' });
+      const [outreachGenerating, setOutreachGenerating] = useState(false);
       const [savedAccounts, setSavedAccounts] = useState(() => loadAccounts());
       const [geminiApiKey, setGeminiApiKey] = useState(() => localStorage.getItem(GEMINI_KEY_STORAGE) || '');
       const [activeProvider, setActiveProvider] = useState(() => { const saved = localStorage.getItem('reachpilot_active_provider') || 'gemini'; return saved === 'local' ? 'gemini' : saved; });
@@ -1337,9 +1345,46 @@
         setFollowUpDraftForm({ subject: draft.subject, body: draft.body });
       };
 
-      const openOutreachEditor = (contact) => {
+      const openOutreachEditor = async (contact) => {
         setEditingOutreach(contact);
         setOutreachDraftForm({ subject: contact.emailSubject || '', body: contact.emailBody || '' });
+        const app = applications.find(item => item.id === contact.applicationId);
+        const apiKey = providerKeys[activeProvider] || '';
+        if (!apiKey) {
+          notify('Add an AI provider key to generate a researched, person-specific outreach draft. The saved draft is still editable.', 'error');
+          return;
+        }
+        setOutreachGenerating(true);
+        try {
+          const firstName = (contact.contactName || '').trim().split(/\s+/)[0];
+          const prompt = `Create one highly personalized cold outreach email as JSON with exactly two string fields: subject and body.
+Candidate: Sohail, based in Bangalore, India. Do not add a candidate email address or phone number.
+Recipient: ${contact.contactName || 'the recipient'}.
+Recipient title: ${contact.contactTitle || 'Not provided'}.
+Recipient email: ${contact.email}.
+Company: ${contact.company}.
+Target role: ${contact.role || app?.role || 'the relevant role'}.
+Job description: ${(app?.jobDescription || '').slice(0, 12000)}.
+Company context: research the company's product, customers, stage, and public information. Identify one specific, credible business or execution gap/opportunity that is supported by public evidence or the job description. Never invent a weakness, financial metric, traction, or internal problem. If no reliable gap is available, use a thoughtful observation about the product or role instead.
+Writing rules:
+- Subject must be concise, specific, professional, curiosity-provoking, and 3-8 words. No emojis, links, clickbait, or generic "Job Application".
+- Body must be readable in 25-30 seconds, 65-90 words maximum.
+- Start exactly with "Dear ${firstName || 'Hiring Manager'}," followed by a blank line, then "Hi, this is Sohail.".
+- For a founder/co-founder/executive, show genuine understanding of the startup and one evidence-based opportunity or gap, then explain how Sohail can take ownership and reduce execution workload for the target role.
+- For an employee, recruiter, or other team member, be respectful and direct: introduce Sohail, state interest in working with the company in the target role, connect one relevant requirement to the candidate's verified background, and ask if they can point him to the right person or process.
+- Use only candidate facts present in the supplied job description or explicitly provided candidate profile. Do not invent skills, years, achievements, results, or experience. If candidate background is not specified, keep the claim modest and ask for a conversation.
+- No links, no email address, no phone number, no emojis.
+- End exactly with "Best regards,\nSohail\nBangalore, India".
+Return valid JSON only.`;
+          const result = await providerJson(prompt, { provider: activeProvider, apiKey, cloudflareAccountId, apinexModel, task: 'research' });
+          const draft = result?.data || {};
+          if (typeof draft.subject !== 'string' || typeof draft.body !== 'string' || !draft.subject.trim() || !draft.body.trim()) throw new Error('AI did not return a complete personalized draft.');
+          setOutreachDraftForm({ subject: draft.subject.trim(), body: draft.body.trim() });
+        } catch (error) {
+          notify(`Could not generate researched draft: ${error.message}. Existing draft remains available.`, 'error');
+        } finally {
+          setOutreachGenerating(false);
+        }
       };
 
       const saveOutreachDraft = () => {
@@ -1745,6 +1790,7 @@
                           <th className="py-3 px-4">Company</th>
                           <th className="py-3 px-4">Role</th>
                           <th className="py-3 px-4">Application Status</th>
+                          <th className="py-3 px-4">Resume</th>
                           <th className="py-3 px-4 text-right">Actions</th>
                         </tr>
                       </thead>
@@ -1769,13 +1815,16 @@
                               </select>
                             </td>
                             <td className="py-3 px-4">
+                              <button onClick={() => setPreviewApp(item)} className="rounded-lg bg-slate-100 px-2.5 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-200">PDF</button>
+                            </td>
+                            <td className="py-3 px-4">
                               <div className="flex items-center justify-end gap-1.5">
                                 <button
                                   onClick={() => setPreviewApp(item)}
                                   className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium bg-slate-100 hover:bg-slate-200 rounded-lg cursor-pointer whitespace-nowrap"
                                 >
                                   <FileTextIcon className="w-3.5 h-3.5" />
-                                  Resume PDF
+                                  PDF
                                 </button>
                                 <button
                                   onClick={() => deleteApp(item)}
@@ -1834,6 +1883,7 @@
                               <td className="py-3 px-4">
                                 <div className="flex flex-col items-start gap-1.5">
                                   <button onClick={() => openOutreachEditor(c)} className="text-left text-[11px] font-semibold text-sky-700 hover:underline">View / edit draft</button>
+                                  <a href={buildGmailComposeUrl(c.email, c.emailSubject, c.emailBody, activeEmail)} target="_blank" rel="noopener noreferrer" className="text-left text-[11px] font-semibold text-slate-600 hover:text-slate-900 hover:underline">Open in Gmail</a>
                                   {gmailReady && c.status === 'Drafted' && <button disabled={sendingContactId === c.id} onClick={() => sendContactEmail(c)} className="inline-flex items-center gap-1 rounded-lg bg-emerald-700 px-2.5 py-1.5 text-[11px] font-semibold text-white whitespace-nowrap disabled:opacity-60">{sendingContactId === c.id ? 'Sending…' : 'Send with Gmail'}</button>}
                                 </div>
                               </td>
@@ -1940,7 +1990,7 @@
               <div className="mb-4 flex items-start justify-between gap-3"><div><h2 className="text-lg font-bold text-slate-900">Outreach email draft</h2><p className="mt-1 text-xs text-slate-500">To {editingOutreach.email} · {editingOutreach.company || 'Company'} · {editingOutreach.contactName || editingOutreach.contactTitle || 'Contact'}</p></div><button onClick={() => setEditingOutreach(null)} className="rounded-lg p-2 text-slate-500 hover:bg-slate-100"><XIcon className="h-5 w-5" /></button></div>
               <label className="mb-1 block text-xs font-semibold text-slate-600">Subject</label><input value={outreachDraftForm.subject} onChange={e => setOutreachDraftForm(v => ({ ...v, subject: e.target.value }))} className="mb-4 w-full rounded-lg border border-slate-300 px-3 py-2.5 text-sm text-slate-900" />
               <label className="mb-1 block text-xs font-semibold text-slate-600">Message</label><textarea rows="10" value={outreachDraftForm.body} onChange={e => setOutreachDraftForm(v => ({ ...v, body: e.target.value }))} className="w-full resize-y rounded-lg border border-slate-300 px-3 py-3 text-sm leading-6 text-slate-900" />
-              <p className="mt-2 text-[11px] leading-4 text-slate-500">Review or edit the message here. Save updates the contact and the next Gmail send uses the saved version.</p>
+              <p className="mt-2 text-[11px] leading-4 text-slate-500">{outreachGenerating ? 'Researching the company and tailoring this message to the recipient…' : 'AI-personalized for this recipient, company and role. Review or edit before sending.'}</p>
               <div className="mt-5 flex justify-end gap-2"><button onClick={() => setEditingOutreach(null)} className="rounded-lg border border-slate-200 px-4 py-2 text-sm font-medium text-slate-600">Cancel</button><button onClick={saveOutreachDraft} className="rounded-lg bg-slate-900 px-4 py-2 text-sm font-semibold text-white">Save draft</button></div>
             </section>
           </div>}
