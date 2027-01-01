@@ -25,3 +25,10 @@ Before changing production, inspect and test the recovered frontend and restore 
 - `supabase/RECOVERED_SCHEMA_SNAPSHOT.md` — live schema, RLS policy, and database-function snapshot. This is documentation, not a replayable migration.
 
 The deployed Vercel API source files remain incomplete because the deployment source retrieval endpoint returned truncated content. They are intentionally not reconstructed from guesses. The original production deployment remains the rollback point.
+
+## API routes
+
+- `api/ai-proxy.js` — restored and hardened provider proxy for Gemini, OpenAI, DeepSeek, Cloudflare, Sarvam, and APInex. It enforces HTTPS and provider-specific host/path allowlists.
+- `api/job-page.js` — restored public job-page reader with redirect limits, public-host checks, HTML text extraction, and request timeouts.
+
+Both API routes are included in the current production deployment. The job-page route was smoke-tested against `https://example.com`. The AI proxy route was verified to execute; a real Gemini generation still depends on the API key stored in the user's browser and cannot be tested without using that key.
