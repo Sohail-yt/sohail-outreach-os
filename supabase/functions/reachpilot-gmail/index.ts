@@ -249,7 +249,7 @@ Deno.serve(async (request: Request) => {
       } else {
         const intervalMinutes = Math.max(5, Math.min(57600, Number(input.followUpIntervalMinutes || 5)));
         const drafts = initialDrafts;
-        const replyHeaders = await getOriginalReplyHeaders(accessToken, String(sent.id || ""));
+        const replyHeaders = await getOriginalReplyHeaders(accessToken, String(sent.id || "")).catch((error) => { console.error("Gmail message metadata unavailable after successful initial delivery:", error); return { messageId: "", references: "" }; });
         const rows = drafts.map((draft, index) => ({ user_id: user.id, contact_id: contactId, application_id: applicationId, email_kind: "follow_up", sequence_no: index + 1, to_email: to, subject: "Re: " + String(draft.subject || subject).replace(/^(?:re:\\s*)+/i, ""), body: String(draft.body || ""), thread_id: sent.threadId || null, reply_to_message_id: replyHeaders.messageId || null, references_header: replyHeaders.references || replyHeaders.messageId || null, due_at: new Date(Date.now() + intervalMinutes * 60000 * (index + 1)).toISOString(), status: "pending", attempt_count: 0, last_error: null, sent_at: null }));
         await updateContact(user.id, contactId, 0, sentAt, rows[0].due_at);
         await rest("reachpilot_scheduled_emails?on_conflict=user_id,contact_id,email_kind,sequence_no", { method: "POST", headers: { Prefer: "resolution=merge-duplicates,return=minimal" }, body: JSON.stringify(rows) });
