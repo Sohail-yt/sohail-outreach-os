@@ -1,34 +1,48 @@
-# Sohail Outreach OS
+# ReachPilot / Sohail Outreach OS
 
-Public recovery snapshot of the currently deployed frontend for Sohail Outreach OS.
+AI-assisted job application and outreach workspace.
 
-## Production
+**Production:** https://sohail-outreach-os.vercel.app  
+**Repository:** https://github.com/Sohail-yt/sohail-outreach-os
 
-- Live app: https://sohail-outreach-os.vercel.app
-- Vercel project: `sohail-outreach-os`
+## Start here (especially for AI coding agents)
 
-## Repository contents
+1. Read [AGENTS.md](./AGENTS.md) for mandatory coding, security, documentation, and deployment rules.
+2. Read [docs/ARCHITECTURE.md](./docs/ARCHITECTURE.md) for the A–Z system map, data flows, dependencies, services, secrets inventory, and known gaps.
+3. Read [RECOVERY_STATUS.md](./RECOVERY_STATUS.md) for current recovery and verification status.
+4. Inspect the actual implementation before editing. Documentation is an orientation guide; code and live service state are authoritative.
 
-- `src/outputs/launchpad.html` — recovered single-file frontend from the live production route.
-- `src/outputs/job-outreach-flow.svg` — recovered outreach workflow diagram.
-- `vercel.json` — root route rewrite to the frontend.
+## Where the code lives
 
-## Recovery and deployment notes
+| Path | Responsibility |
+|---|---|
+| `src/outputs/launchpad.html` | Main single-file React frontend and application logic |
+| `api/ai-proxy.js` | Allowlisted AI provider proxy |
+| `api/job-page.js` | Safe public job page HTML reader |
+| `supabase/functions/reachpilot-gmail/index.ts` | Gmail connect/send/scheduled follow-up Edge Function |
+| `supabase/RECOVERED_SCHEMA_SNAPSHOT.md` | Observed database schema, RLS policies, and RPC definitions |
+| `vercel.json` | Root route rewrite |
+| `docs/ARCHITECTURE.md` | Detailed architecture and change history |
+| `docs/architecture.svg` | System architecture diagram |
+| `src/outputs/job-outreach-flow.svg` | User workflow diagram |
 
-This repository is a source-recovery snapshot, not yet a verified reproducible build. The deployed frontend was recovered from the public production route. Backend API source files and the Supabase Edge Function source have not yet been fully added here. Do not assume this repository alone can reproduce the complete production environment.
+## Technology
 
-Before changing production, inspect and test the recovered frontend and restore the backend source. Keep the current Vercel production deployment available as a rollback point. Never commit API keys, OAuth secrets, service-role keys, refresh tokens, or other credentials.
+- Frontend: React 18 UMD, ReactDOM 18, Babel Standalone, Tailwind CSS CDN, Supabase JS v2, plain JavaScript/JSX/CSS.
+- Hosting/API: Vercel frontend hosting and Node.js serverless functions.
+- Database/auth: Supabase PostgreSQL, Supabase Auth, Row Level Security, Vault-backed RPCs.
+- Email: Google OAuth and Gmail API through a Supabase Edge Function.
+- AI: user-configured Gemini, OpenAI, DeepSeek, Cloudflare, Sarvam, and APInex endpoints, subject to provider-specific feature support.
+- Browser persistence: localStorage plus authenticated Supabase collection sync.
 
-## Supabase recovery
+## Deployment
 
-- `supabase/functions/reachpilot-gmail/index.ts` — exact source recovered from the active Supabase Edge Function (version 5).
-- `supabase/RECOVERED_SCHEMA_SNAPSHOT.md` — live schema, RLS policy, and database-function snapshot. This is documentation, not a replayable migration.
+The production app is hosted on Vercel. A GitHub push only deploys automatically if the Vercel project has Git integration configured; verify that setting before relying on it. Otherwise deploy through an authorized Vercel workflow. Never claim production is updated until the deployment is READY and the live routes have been smoke-tested.
 
-The deployed Vercel API source files remain incomplete because the deployment source retrieval endpoint returned truncated content. They are intentionally not reconstructed from guesses. The original production deployment remains the rollback point.
+## Security
 
-## API routes
+Never commit API keys, OAuth secrets, Supabase service-role keys, refresh tokens, cron tokens, passwords, or user/contact data. Browser provider keys are stored in localStorage and are not a secure vault. Preserve RLS, Gmail JWT validation, Vault token handling, AI endpoint allowlists, and public URL/DNS validation.
 
-- `api/ai-proxy.js` — restored and hardened provider proxy for Gemini, OpenAI, DeepSeek, Cloudflare, Sarvam, and APInex. It enforces HTTPS and provider-specific host/path allowlists.
-- `api/job-page.js` — restored public job-page reader with redirect limits, public-host checks, HTML text extraction, and request timeouts.
+## Important limitations
 
-Both API routes are included in the current production deployment. The job-page route was smoke-tested against `https://example.com`. The AI proxy route was verified to execute; a real Gemini generation still depends on the API key stored in the user's browser and cannot be tested without using that key.
+This repo includes source and documentation, but not cloud credentials or every live dashboard setting. The Supabase schema file is a read-only snapshot, not a replayable migration. Verify live Supabase policies, Edge Function secrets, cron/scheduler configuration, Vercel environment variables, domains, and Git integration with authorized access. See [the full architecture and known gaps](./docs/ARCHITECTURE.md#known-gaps-and-constraints).
