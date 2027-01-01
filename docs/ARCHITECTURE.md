@@ -220,3 +220,11 @@ A repository copy alone does not grant access to Vercel, Supabase, Google, or AI
 - Changed the demo delay from 40 hours to five minutes in both the browser and Gmail Edge Function, keeping both scheduling paths consistent.
 - Verified the Supabase organization is on the Free plan. The one-minute cron cadence creates at most 43,200 Edge Function invocations per 30-day month, or 8.64% of the documented 500,000 monthly Free quota, before other project usage. Kept one-minute polling for the five-minute demo; it provides up to roughly one-minute send precision. This is an invocation estimate, not a guarantee of zero database compute usage.
 - The worker only refreshes Google OAuth and contacts Gmail when a due job is claimed; empty checks still invoke the worker. Cron history retention should be cleaned periodically to avoid unbounded run-history growth.
+
+
+### Contact outreach editor and interface cleanup
+- Removed the visible Cloud synced badge only; Supabase account sync remains enabled.
+- Removed the Gmail compose-link action and manual I sent it action from the Outreach column. Retained Send with Gmail when connected.
+- Added View / edit draft with editable subject/body saved to the contact record; Send with Gmail uses the saved fields.
+- Added a RESUME heading above the candidate name in the printable A4 resume.
+- Company research HTTP 429 remains a separate provider rate-limit issue and was not changed.
