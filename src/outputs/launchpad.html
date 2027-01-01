@@ -1836,19 +1836,6 @@
                                   <button onClick={() => openOutreachEditor(c)} className="text-left text-[11px] font-semibold text-sky-700 hover:underline">View / edit draft</button>
                                   {gmailReady && c.status === 'Drafted' && <button disabled={sendingContactId === c.id} onClick={() => sendContactEmail(c)} className="inline-flex items-center gap-1 rounded-lg bg-emerald-700 px-2.5 py-1.5 text-[11px] font-semibold text-white whitespace-nowrap disabled:opacity-60">{sendingContactId === c.id ? 'Sending…' : 'Send with Gmail'}</button>}
                                 </div>
-                                  <button
-                                    onClick={() => {
-                                      navigator.clipboard?.writeText(
-                                        `Subject: ${c.emailSubject}\n\n${c.emailBody}`
-                                      );
-                                      notify('Copied draft to clipboard.');
-                                    }}
-                                    className="p-1.5 text-slate-500 hover:text-slate-900 rounded-lg cursor-pointer"
-                                    title="Copy draft"
-                                  >
-                                    <CopyIcon className="w-3.5 h-3.5" />
-                                  </button>
-                                </div>
                               </td>
                               <td className="py-3 px-4 text-xs text-slate-600 whitespace-nowrap">
                                 {formatDateTime(c.sentAt)}
