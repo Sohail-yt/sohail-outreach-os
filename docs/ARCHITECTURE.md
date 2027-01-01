@@ -249,3 +249,11 @@ A repository copy alone does not grant access to Vercel, Supabase, Google, or AI
 - The contact editor exposes four separately editable drafts and the cadence selector. Editing updates only unsent queue rows and does not reset completed/sending stages.
 - The client refreshes the contacts collection every 20 seconds so automatically sent stages become visible without a manual reload. Marking a contact Replied prevents later queued messages from being sent.
 - A post-delivery bookkeeping failure does not mark an already delivered message as failed, preventing automatic duplicate retries.
+
+
+### Recipient intelligence, AI resilience and Gmail threading
+- Recipient parsing scans adjacent pasted lines and Apollo links for names and multi-part executive titles. Email local-parts are only used as a last-resort display placeholder, not asserted as verified identity.
+- AI outreach and company research fail over across configured research-capable providers. Providers without implemented live web search are skipped for research. No provider credentials are hardcoded or committed.
+- Outreach provides View / edit draft, Open in Gmail, and Send from Gmail. The saved in-app draft is the source for direct Gmail sending.
+- Initial Gmail sends retain returned thread/message identifiers. Scheduled follow-ups use Gmail thread ID and RFC Message-ID, In-Reply-To and References headers to reply in the original conversation.
+- Gmail metadata scope is requested to read original message headers. Existing sessions must reconnect and consent before metadata retrieval can succeed.
