@@ -645,6 +645,7 @@
                 style={{ fontFamily: 'Arial, Helvetica, sans-serif', color: '#000000' }}
               >
                 <div className="text-center pb-2.5 border-b border-black">
+                  <p className="mb-1 text-[11px] font-bold tracking-[0.2em] uppercase">RESUME</p>
                   <h1 className="text-[20px] font-bold tracking-wide uppercase">
                     [YOUR NAME]
                   </h1>
@@ -959,6 +960,8 @@
       const [sendingContactId, setSendingContactId] = useState('');
       const [editingFollowUp, setEditingFollowUp] = useState(null);
       const [followUpDraftForm, setFollowUpDraftForm] = useState({ subject: '', body: '' });
+      const [editingOutreach, setEditingOutreach] = useState(null);
+      const [outreachDraftForm, setOutreachDraftForm] = useState({ subject: '', body: '' });
       const [savedAccounts, setSavedAccounts] = useState(() => loadAccounts());
       const [geminiApiKey, setGeminiApiKey] = useState(() => localStorage.getItem(GEMINI_KEY_STORAGE) || '');
       const [activeProvider, setActiveProvider] = useState(() => { const saved = localStorage.getItem('reachpilot_active_provider') || 'gemini'; return saved === 'local' ? 'gemini' : saved; });
@@ -1334,6 +1337,24 @@
         setFollowUpDraftForm({ subject: draft.subject, body: draft.body });
       };
 
+      const openOutreachEditor = (contact) => {
+        setEditingOutreach(contact);
+        setOutreachDraftForm({ subject: contact.emailSubject || '', body: contact.emailBody || '' });
+      };
+
+      const saveOutreachDraft = () => {
+        if (!editingOutreach || !outreachDraftForm.subject.trim() || !outreachDraftForm.body.trim()) {
+          notify('Add both a subject and message before saving.', 'error');
+          return;
+        }
+        const updated = { ...editingOutreach, emailSubject: outreachDraftForm.subject.trim(), emailBody: outreachDraftForm.body.trim() };
+        const next = contacts.map(c => c.id === updated.id ? updated : c);
+        setContacts(next);
+        saveList(activeEmail, 'contacts', next);
+        setEditingOutreach(null);
+        notify('Outreach draft saved. Send with Gmail will use this version.');
+      };
+
       const saveFollowUpDraft = async () => {
         if (!editingFollowUp || !followUpDraftForm.subject.trim() || !followUpDraftForm.body.trim()) {
           notify('Add both a subject and message before saving.', 'error');
@@ -1564,7 +1585,6 @@
               </div>
 
               <div className="flex items-center gap-2 shrink-0">
-                <span className="hidden sm:inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2 py-1 text-[10px] font-semibold text-emerald-700"><span className="h-1.5 w-1.5 rounded-full bg-emerald-500" /> Cloud synced</span>
                 <button onClick={() => setDarkMode(v => !v)} className="p-2 text-slate-600 hover:bg-slate-100 rounded-lg cursor-pointer" title={darkMode ? 'Use light mode' : 'Use dark mode'} aria-label="Toggle dark mode">{darkMode ? '☀️' : '🌙'}</button>
                 {!gmailReady && <button onClick={signIn} className="rounded-lg border border-sky-200 bg-sky-50 px-2.5 py-1.5 text-[11px] font-semibold text-sky-800">Connect Gmail</button>}
                 <button
@@ -1794,12 +1814,6 @@
                       </thead>
                       <tbody className="divide-y divide-slate-100 text-sm">
                         {visibleContacts.map((c) => {
-                          const gmailUrl = buildGmailComposeUrl(
-                            c.email,
-                            c.emailSubject,
-                            c.emailBody,
-                            activeEmail
-                          );
                           return (
                             <tr key={c.id} className="hover:bg-slate-50/70">
                               <td className="py-3 px-4 font-medium text-slate-900">{c.company}</td>
@@ -1818,30 +1832,10 @@
                                 </select>
                               </td>
                               <td className="py-3 px-4">
-                                <div className="flex items-center gap-1.5">
-                                  <a
-                                    href={gmailUrl}
-                                    target="_blank"
-                                    rel="noopener noreferrer"
-                                    className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium bg-slate-900 text-white rounded-lg whitespace-nowrap"
-                                  >
-                                    <ExternalLinkIcon className="w-3.5 h-3.5" />
-                                    Gmail
-                                  </a>
-                                  {c.status === 'Drafted' && (
-                                    <button
-                                      onClick={() => markSent(c)}
-                                      className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium text-emerald-700 bg-emerald-50 border border-emerald-200 rounded-lg cursor-pointer whitespace-nowrap"
-                                    >
-                                      <SendIcon className="w-3 h-3" />
-                                      I sent it
-                                    </button>
-                                  )}
-                                  {gmailReady && c.status === 'Drafted' && <button
-                                    disabled={sendingContactId === c.id}
-                                    onClick={() => sendContactEmail(c)}
-                                    className="inline-flex items-center gap-1 rounded-lg bg-emerald-700 px-2.5 py-1.5 text-[11px] font-semibold text-white whitespace-nowrap disabled:opacity-60"
-                                  >{sendingContactId === c.id ? 'Sending…' : 'Send with Gmail'}</button>}
+                                <div className="flex flex-col items-start gap-1.5">
+                                  <button onClick={() => openOutreachEditor(c)} className="text-left text-[11px] font-semibold text-sky-700 hover:underline">View / edit draft</button>
+                                  {gmailReady && c.status === 'Drafted' && <button disabled={sendingContactId === c.id} onClick={() => sendContactEmail(c)} className="inline-flex items-center gap-1 rounded-lg bg-emerald-700 px-2.5 py-1.5 text-[11px] font-semibold text-white whitespace-nowrap disabled:opacity-60">{sendingContactId === c.id ? 'Sending…' : 'Send with Gmail'}</button>}
+                                </div>
                                   <button
                                     onClick={() => {
                                       navigator.clipboard?.writeText(
@@ -1954,6 +1948,15 @@
             </div>
           )}
 
+          {editingOutreach && <div className="fixed inset-0 z-[70] flex items-center justify-center bg-slate-950/60 p-4" onClick={() => setEditingOutreach(null)}>
+            <section className="w-full max-w-2xl rounded-2xl bg-white p-5 shadow-2xl" onClick={e => e.stopPropagation()}>
+              <div className="mb-4 flex items-start justify-between gap-3"><div><h2 className="text-lg font-bold text-slate-900">Outreach email draft</h2><p className="mt-1 text-xs text-slate-500">To {editingOutreach.email} · {editingOutreach.company || 'Company'} · {editingOutreach.contactName || editingOutreach.contactTitle || 'Contact'}</p></div><button onClick={() => setEditingOutreach(null)} className="rounded-lg p-2 text-slate-500 hover:bg-slate-100"><XIcon className="h-5 w-5" /></button></div>
+              <label className="mb-1 block text-xs font-semibold text-slate-600">Subject</label><input value={outreachDraftForm.subject} onChange={e => setOutreachDraftForm(v => ({ ...v, subject: e.target.value }))} className="mb-4 w-full rounded-lg border border-slate-300 px-3 py-2.5 text-sm text-slate-900" />
+              <label className="mb-1 block text-xs font-semibold text-slate-600">Message</label><textarea rows="10" value={outreachDraftForm.body} onChange={e => setOutreachDraftForm(v => ({ ...v, body: e.target.value }))} className="w-full resize-y rounded-lg border border-slate-300 px-3 py-3 text-sm leading-6 text-slate-900" />
+              <p className="mt-2 text-[11px] leading-4 text-slate-500">Review or edit the message here. Save updates the contact and the next Gmail send uses the saved version.</p>
+              <div className="mt-5 flex justify-end gap-2"><button onClick={() => setEditingOutreach(null)} className="rounded-lg border border-slate-200 px-4 py-2 text-sm font-medium text-slate-600">Cancel</button><button onClick={saveOutreachDraft} className="rounded-lg bg-slate-900 px-4 py-2 text-sm font-semibold text-white">Save draft</button></div>
+            </section>
+          </div>}
           {editingFollowUp && <div className="fixed inset-0 z-[70] flex items-center justify-center bg-slate-950/60 p-4" onClick={() => setEditingFollowUp(null)}>
             <section className="w-full max-w-2xl rounded-2xl bg-white p-5 shadow-2xl" onClick={e => e.stopPropagation()}>
               <div className="mb-4 flex items-start justify-between gap-3"><div><h2 className="text-lg font-bold text-slate-900">Follow-up email</h2><p className="mt-1 text-xs text-slate-500">To {editingFollowUp.email} · {editingFollowUp.company || 'Company'} · scheduled 5 minutes after the initial email</p></div><button onClick={() => setEditingFollowUp(null)} className="rounded-lg p-2 text-slate-500 hover:bg-slate-100"><XIcon className="h-5 w-5" /></button></div>
