@@ -211,7 +211,7 @@ Deno.serve(async (request: Request) => {
     if (!contactId || !applicationId || !to || !subject || !body) return reply(400, { error: "The contact and follow-up details are required." });
     try {
       const sentAt = String(input.sentAt || new Date().toISOString());
-      const dueAt = new Date(new Date(sentAt).getTime() + 40 * 60 * 60 * 1000).toISOString();
+      const dueAt = new Date(new Date(sentAt).getTime() + 5 * 60 * 1000).toISOString();
       await updateContact(user.id, contactId, false, sentAt, dueAt);
       await rest("reachpilot_scheduled_emails?on_conflict=user_id,contact_id,email_kind", {
         method: "POST",
@@ -238,7 +238,7 @@ Deno.serve(async (request: Request) => {
         await updateJob(user.id, contactId, "sent", sentAt);
         await updateContact(user.id, contactId, true, sentAt);
       } else {
-        const dueAt = new Date(Date.now() + 40 * 60 * 60 * 1000).toISOString();
+        const dueAt = new Date(Date.now() + 5 * 60 * 1000).toISOString();
         await updateContact(user.id, contactId, false, sentAt, dueAt);
         const followUp = input.followUp && typeof input.followUp === "object" ? input.followUp as Record<string, unknown> : {};
         try {
@@ -262,7 +262,7 @@ Deno.serve(async (request: Request) => {
           return reply(200, { sent: true, sentAt, followUpScheduled: false, warning: "The email was sent, but the scheduled follow-up could not be saved." });
         }
       }
-      return reply(200, { sent: true, sentAt, followUpScheduled: !isFollowUp, followUpDueAt: isFollowUp ? null : new Date(Date.now() + 40 * 60 * 60 * 1000).toISOString() });
+      return reply(200, { sent: true, sentAt, followUpScheduled: !isFollowUp, followUpDueAt: isFollowUp ? null : new Date(Date.now() + 5 * 60 * 1000).toISOString() });
     } catch (error) {
       return reply(502, { error: error instanceof Error ? error.message : "Gmail could not send this message." });
     }
