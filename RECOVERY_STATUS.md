@@ -19,6 +19,7 @@
 - [x] `/api/ai-proxy` route execution verified with an expected validation response.
 - [ ] Successful live AI generation not yet verified for every provider.
 - [x] Added client-side retries for transient AI provider HTTP 429/500/502/503/504 responses (three attempts with backoff) and clearer final error messaging. Live generation with the user's own key remains to be verified after deployment.
+- [x] Removed the fixed one-second delay after successful resume generation; the app now switches to the applications view as soon as generation and saves complete. Total provider response time is still variable.
 - [ ] End-to-end Gmail OAuth, real send, and scheduled follow-up not fully verified in this documentation update.
 - [ ] Exact live Supabase cron/scheduler configuration must be inspected with authorized dashboard access.
 - [ ] Exact Vercel Git integration and environment-variable configuration must be inspected live.
