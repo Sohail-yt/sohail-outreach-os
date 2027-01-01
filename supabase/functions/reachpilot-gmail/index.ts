@@ -122,26 +122,33 @@ async function runDueJobs() {
   let sent = 0;
   let failed = 0;
   for (const job of Array.isArray(jobs) ? jobs : []) {
+    let gmailDelivered = false;
+    const sequenceNo = Number(job.sequence_no || 1);
     try {
       const accessToken = await refreshGoogleToken(job.user_id);
       const rows = await rest(`reachpilot_collections?user_id=eq.${encodeURIComponent(job.user_id)}&collection=eq.contacts&select=payload`);
       const account = await rest(`reachpilot_gmail_connections?user_id=eq.${encodeURIComponent(job.user_id)}&select=gmail_email`);
       const contacts = Array.isArray(rows?.[0]?.payload) ? rows[0].payload : [];
       const contact = contacts.find((item: Record<string, unknown>) => item.id === job.contact_id);
-      const sequenceNo = Number(job.sequence_no || 1);
       if (!contact || contact.status !== "Sent" || contact.followUpStatus === "Replied" || contact.followUpStatus === "Cancelled" || Number(contact.followUpCount || 0) >= sequenceNo) {
         await updateJob(job.user_id, job.contact_id, sequenceNo, "cancelled", new Date().toISOString(), "Contact state changed or this sequence was already sent.");
         continue;
       }
       await sendGmail(accessToken, account?.[0]?.gmail_email || "", job.to_email, job.subject, job.body);
+      gmailDelivered = true;
       const sentAt = new Date().toISOString();
       await updateJob(job.user_id, job.contact_id, sequenceNo, "sent", sentAt);
       const later = await rest(`reachpilot_scheduled_emails?user_id=eq.${encodeURIComponent(job.user_id)}&contact_id=eq.${encodeURIComponent(job.contact_id)}&email_kind=eq.follow_up&sequence_no=eq.${sequenceNo + 1}&status=eq.pending&select=due_at`);
       await updateContact(job.user_id, job.contact_id, sequenceNo, sentAt, later?.[0]?.due_at);
       sent += 1;
     } catch (error) {
-      await updateJob(job.user_id, job.contact_id, "failed", undefined, error instanceof Error ? error.message : "Send failed");
-      failed += 1;
+      if (!gmailDelivered) {
+        await updateJob(job.user_id, job.contact_id, sequenceNo, "failed", undefined, error instanceof Error ? error.message : "Send failed");
+        failed += 1;
+      } else {
+        console.error("Email delivered, but sequence bookkeeping needs reconciliation:", error);
+        sent += 1;
+      }
     }
   }
   return { processed: sent + failed, sent, failed };
