@@ -1252,7 +1252,7 @@
       }, [activeEmail, authSession?.user?.id]);
 
       useEffect(() => {
-        if (!selectedJob || selectedJob.companyProfile || !providerKeys[activeProvider]) return;
+        if (!selectedJob?.company || selectedJob.companyProfile || !['gemini','openai','deepseek','cloudflare'].some(provider => providerKeys[provider] && (provider !== 'cloudflare' || cloudflareAccountId))) return;
         let cancelled = false;
         setCompanyResearchLoading(true);
         researchCompany(selectedJob.company, selectedJob.role, activeProvider, providerKeys[activeProvider] || '', cloudflareAccountId, apinexModel, providerKeys).then(profile => {
