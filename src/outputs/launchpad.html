@@ -563,6 +563,7 @@
 
     const FOLLOW_UP_DEMO_INTERVAL_MINUTES = 5;
     const FOLLOW_UP_STANDARD_INTERVAL_MINUTES = 40 * 60;
+    const FOLLOW_UP_DELAY_MS = FOLLOW_UP_DEMO_INTERVAL_MINUTES * 60 * 1000;
     function buildFollowUpDraft(contact, sequenceNo = 1) {
       const firstName = (contact.contactName || '').trim().split(/\s+/)[0];
       const greeting = firstName && !firstName.includes('@') ? `Hi ${firstName},` : 'Hi there,';
@@ -1522,7 +1523,7 @@ Return valid JSON only.`;
         if (status === 'Sent' && !contact.sentAt) {
           const sent = new Date();
           updates.sentAt = sent.toISOString();
-          updates.followUpDueAt = new Date(sent.getTime() + FOLLOW_UP_DELAY_MS).toISOString();
+          updates.followUpDueAt = new Date(sent.getTime() + Number(contact.followUpIntervalMinutes || FOLLOW_UP_DEMO_INTERVAL_MINUTES) * 60 * 1000).toISOString();
         }
         if (status === 'Replied') updates.followUpStatus = 'Replied';
         const next = contacts.map((c) => (c.id === contact.id ? { ...c, ...updates } : c));
@@ -1876,7 +1877,7 @@ Return valid JSON only.`;
                           <th className="py-3 px-4">Email status</th>
                           <th className="py-3 px-4">Outreach</th>
                           <th className="py-3 px-4">Sent</th>
-                          <th className="py-3 px-4">Follow-Up (5m demo)</th>
+                          <th className="py-3 px-4">Follow-up sequence</th>
                           <th className="py-3 px-4 text-right">Del</th>
                         </tr>
                       </thead>
@@ -2023,7 +2024,7 @@ Return valid JSON only.`;
                 <option value={FOLLOW_UP_STANDARD_INTERVAL_MINUTES}>Standard · every 40 hours</option>
               </select>
               {followUpDraftForm.map((draft, index) => <div key={index} className="mb-4 rounded-xl border border-slate-200 p-4">
-                <div className="mb-3 flex items-center justify-between"><h3 className="text-sm font-bold text-slate-900">Follow-up {index + 1}</h3><span className="text-[11px] text-slate-500">{Number(editingFollowUp.followUpCount || 0) >= index + 1 ? 'Sent' : `Scheduled after ${(index + 1) * followUpIntervalMinutes} minutes`}</span></div>
+                <div className="mb-3 flex items-center justify-between"><h3 className="text-sm font-bold text-slate-900">Follow-up {index + 1}</h3><span className="text-[11px] text-slate-500">{Number(editingFollowUp.followUpCount || 0) >= index + 1 ? 'Sent' : followUpIntervalMinutes >= 60 ? `Scheduled after ${followUpIntervalMinutes / 60 * (index + 1)} hours` : `Scheduled after ${(index + 1) * followUpIntervalMinutes} minutes`}</span></div>
                 <label className="mb-1 block text-xs font-semibold text-slate-600">Subject</label>
                 <input value={draft.subject} onChange={e => setFollowUpDraftForm(v => v.map((item, i) => i === index ? { ...item, subject: e.target.value } : item))} className="mb-3 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900" />
                 <label className="mb-1 block text-xs font-semibold text-slate-600">Message</label>
