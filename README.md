@@ -18,3 +18,10 @@ Public recovery snapshot of the currently deployed frontend for Sohail Outreach 
 This repository is a source-recovery snapshot, not yet a verified reproducible build. The deployed frontend was recovered from the public production route. Backend API source files and the Supabase Edge Function source have not yet been fully added here. Do not assume this repository alone can reproduce the complete production environment.
 
 Before changing production, inspect and test the recovered frontend and restore the backend source. Keep the current Vercel production deployment available as a rollback point. Never commit API keys, OAuth secrets, service-role keys, refresh tokens, or other credentials.
+
+## Supabase recovery
+
+- `supabase/functions/reachpilot-gmail/index.ts` — exact source recovered from the active Supabase Edge Function (version 5).
+- `supabase/RECOVERED_SCHEMA_SNAPSHOT.md` — live schema, RLS policy, and database-function snapshot. This is documentation, not a replayable migration.
+
+The deployed Vercel API source files remain incomplete because the deployment source retrieval endpoint returned truncated content. They are intentionally not reconstructed from guesses. The original production deployment remains the rollback point.
