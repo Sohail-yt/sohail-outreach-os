@@ -7,6 +7,18 @@ const ALLOWED_HOSTS = new Set([
   'api.apinex.bond'
 ]);
 
+function allowedEndpoint(url) {
+  if (url.protocol !== 'https:' || !ALLOWED_HOSTS.has(url.hostname) || url.username || url.password) return false;
+  const p = url.pathname;
+  if (url.hostname === 'generativelanguage.googleapis.com') return /^\/v1beta\/models\/[a-zA-Z0-9._-]+:generateContent$/.test(p);
+  if (url.hostname === 'api.openai.com') return p === '/v1/chat/completions' || p === '/v1/responses';
+  if (url.hostname === 'api.deepseek.com') return p === '/chat/completions';
+  if (url.hostname === 'api.sarvam.ai') return p === '/v2/chat/completions';
+  if (url.hostname === 'api.apinex.bond') return p === '/v1/chat/completions' || p === '/v1/models';
+  if (url.hostname === 'api.cloudflare.com') return /^\/client\/v4\/accounts\/[a-zA-Z0-9_-]+\/ai\/(websearch|v1\/chat\/completions)\/$/.test(p);
+  return false;
+}
+
 module.exports = async function handler(req, res) {
   res.setHeader('Access-Control-Allow-Origin', '*');
   res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
@@ -25,10 +37,7 @@ module.exports = async function handler(req, res) {
   } catch {
     return res.status(400).json({ error: 'A valid provider URL is required.' });
   }
-
-  if (target.protocol !== 'https:' || !ALLOWED_HOSTS.has(target.hostname) || target.username || target.password) {
-    return res.status(400).json({ error: 'This provider URL is not allowed.' });
-  }
+  if (!allowedEndpoint(target)) return res.status(400).json({ error: 'This provider endpoint is not allowed.' });
 
   try {
     const headers = {};
@@ -36,7 +45,6 @@ module.exports = async function handler(req, res) {
       const value = req.headers[name];
       if (typeof value === 'string') headers[name] = value;
     }
-
     const upstream = await fetch(target.toString(), {
       method: req.method,
       headers,
@@ -44,12 +52,9 @@ module.exports = async function handler(req, res) {
       redirect: 'manual',
       signal: AbortSignal.timeout(60000)
     });
-
-    const contentType = upstream.headers.get('content-type') || 'application/json; charset=utf-8';
     res.status(upstream.status);
-    res.setHeader('Content-Type', contentType);
-    const body = await upstream.arrayBuffer();
-    return res.send(Buffer.from(body));
+    res.setHeader('Content-Type', upstream.headers.get('content-type') || 'application/json; charset=utf-8');
+    return res.send(Buffer.from(await upstream.arrayBuffer()));
   } catch (error) {
     return res.status(502).json({ error: error instanceof Error ? error.message : 'Provider request failed.' });
   }
