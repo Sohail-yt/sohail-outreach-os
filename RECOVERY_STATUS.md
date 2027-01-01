@@ -43,3 +43,8 @@ The repository is substantially documented for AI handoff, but it is not a full 
 - [x] Improved contact-name parsing for plain-text and Apollo-linked names.
 - [x] Added AI-generated recipient-specific cold outreach draft flow with evidence and truthfulness constraints.
 - [x] Restored Open in Gmail while retaining Send with Gmail.
+
+- [x] Expanded follow-up queue to four sequence-numbered messages per contact.
+- [x] Added four-draft editor and demo/standard interval selector.
+- [x] Updated scheduler to run every 30 seconds and track sent count/completion.
+- [x] Added automatic UI refresh for follow-up progress.
