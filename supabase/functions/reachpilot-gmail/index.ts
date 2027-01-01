@@ -237,7 +237,9 @@ Deno.serve(async (request: Request) => {
     if (!isFollowUp && (initialDrafts.length !== 4 || initialDrafts.some(d => !String(d.subject || "").trim() || !String(d.body || "").trim()))) return reply(400, { error: "Four complete follow-up drafts are required before sending the initial email." });
     try {
       const accessToken = String(input.providerAccessToken || "") || await refreshGoogleToken(user.id);
-      await sendGmail(accessToken, user.email, to, subject, body);
+      const priorRows = isFollowUp ? await rest(`reachpilot_scheduled_emails?user_id=eq.${encodeURIComponent(user.id)}&contact_id=eq.${encodeURIComponent(contactId)}&email_kind=eq.follow_up&sequence_no=eq.1&select=thread_id,reply_to_message_id,references_header`) : [];
+      const prior = priorRows?.[0] || {};
+      const sent = await sendGmail(accessToken, user.email, to, subject, body, prior.thread_id || undefined, prior.reply_to_message_id || undefined, prior.references_header || undefined);
       const sentAt = new Date().toISOString();
       if (isFollowUp) {
         const sequenceNo = Math.max(1, Math.min(4, Number(input.sequenceNo || 1)));
@@ -247,7 +249,8 @@ Deno.serve(async (request: Request) => {
       } else {
         const intervalMinutes = Math.max(5, Math.min(57600, Number(input.followUpIntervalMinutes || 5)));
         const drafts = initialDrafts;
-        const rows = drafts.map((draft, index) => ({ user_id: user.id, contact_id: contactId, application_id: applicationId, email_kind: "follow_up", sequence_no: index + 1, to_email: to, subject: String(draft.subject || `Re: ${subject}`), body: String(draft.body || "I wanted to briefly follow up on my previous note. I remain interested and would be glad to discuss how I could contribute.\n\nBest regards,\nSohail\nBangalore, India"), due_at: new Date(Date.now() + intervalMinutes * 60000 * (index + 1)).toISOString(), status: "pending", attempt_count: 0, last_error: null, sent_at: null }));
+        const replyHeaders = await getOriginalReplyHeaders(accessToken, String(sent.id || ""));
+        const rows = drafts.map((draft, index) => ({ user_id: user.id, contact_id: contactId, application_id: applicationId, email_kind: "follow_up", sequence_no: index + 1, to_email: to, subject: "Re: " + String(draft.subject || subject).replace(/^(?:re:\\s*)+/i, ""), body: String(draft.body || ""), thread_id: sent.threadId || null, reply_to_message_id: replyHeaders.messageId || null, references_header: replyHeaders.references || replyHeaders.messageId || null, due_at: new Date(Date.now() + intervalMinutes * 60000 * (index + 1)).toISOString(), status: "pending", attempt_count: 0, last_error: null, sent_at: null }));
         await updateContact(user.id, contactId, 0, sentAt, rows[0].due_at);
         await rest("reachpilot_scheduled_emails?on_conflict=user_id,contact_id,email_kind,sequence_no", { method: "POST", headers: { Prefer: "resolution=merge-duplicates,return=minimal" }, body: JSON.stringify(rows) });
       }
