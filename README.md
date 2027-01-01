@@ -35,6 +35,7 @@ AI-assisted job application and outreach workspace.
 - AI: user-configured Gemini, OpenAI, DeepSeek, Cloudflare, Sarvam, and APInex endpoints, subject to provider-specific feature support.
 - Browser persistence: localStorage plus authenticated Supabase collection sync.
 - AI provider resilience: transient 429/500/502/503/504 responses are retried up to three attempts with backoff.
+- Generation UX: after AI output and saves finish, the app switches to the applications view immediately without an artificial one-second pause; remote AI latency is provider-dependent.
 
 ## Deployment
 
