@@ -94,7 +94,7 @@ Typical request path:
 
 The proxy is an endpoint allowlist, not an authentication service. Provider credentials are supplied by the browser and forwarded to the upstream provider; no provider secret should be hardcoded into this repository. The allowlist is a security boundary: any new provider requires explicit host and path review, tests, and documentation.
 
-The frontend also uses provider-specific task logic for structured JSON generation, job analysis, and company research. Some provider capabilities differ; do not claim that every provider supports every feature. Verify the provider branch in the frontend before changing feature claims.
+The frontend also uses provider-specific task logic for structured JSON generation, job analysis, and company research. Some provider capabilities differ; do not claim that every provider supports every feature. Verify the provider branch in the frontend before changing feature claims. After a successful generation, the UI switches to the applications view immediately; there is no artificial one-second post-generation wait. Total AI generation time remains dependent on the selected provider, network, prompt size, and account limits, so a 750 ms end-to-end guarantee is not realistic for remote AI calls.
 
 ## 7. Job page import
 
@@ -195,6 +195,10 @@ A repository copy alone does not grant access to Vercel, Supabase, Google, or AI
 - Documented repository layout, frontend runtime, localStorage, Supabase tables/RLS, AI provider proxy, job-page import, Gmail sending, scheduled follow-ups, secrets inventory, hosting, deployment, rollback, verification, and known gaps.
 - Added agent operating instructions so a future AI can safely navigate and change the project.
 - Updated architecture diagram to show the actual browser/local persistence and cloud service boundaries.
+
+### 2027-01-01 — Remove artificial post-generation pause
+- Removed the fixed one-second wait after AI output and local/cloud collection saves complete, so the application view opens immediately after successful generation.
+- This removes app-added latency only; remote provider inference and network time remain variable. No 750 ms end-to-end AI generation SLA is claimed.
 
 ### 2027-01-01 — Handle transient AI provider 503 responses
 - Updated the shared browser-side provider request helper to retry HTTP 429, 500, 502, 503, and 504 responses up to three attempts with exponential backoff, honoring a bounded `Retry-After` value when supplied.
