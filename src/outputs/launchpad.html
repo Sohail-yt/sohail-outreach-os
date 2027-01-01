@@ -561,16 +561,22 @@
       return payload;
     }
 
-    const FOLLOW_UP_DELAY_MS = 5 * 60 * 1000; // Five-minute demo delay.
-    function buildFollowUpDraft(contact) {
+    const FOLLOW_UP_DEMO_INTERVAL_MINUTES = 5;
+    const FOLLOW_UP_STANDARD_INTERVAL_MINUTES = 40 * 60;
+    function buildFollowUpDraft(contact, sequenceNo = 1) {
       const firstName = (contact.contactName || '').trim().split(/\s+/)[0];
       const greeting = firstName && !firstName.includes('@') ? `Hi ${firstName},` : 'Hi there,';
       const company = contact.company || 'your team';
-      const role = contact.applicationRole || contact.role || 'the opportunity';
-      return {
-        subject: contact.followUpSubject || `Re: ${contact.emailSubject || `${role} at ${company}`}`,
-        body: contact.followUpBody || `${greeting}\n\nI wanted to follow up on my note about the ${role} opportunity at ${company}. I remain interested and would welcome the chance to discuss how I could contribute. Would a brief conversation this week be convenient?\n\nBest,\n[Your name]`,
-      };
+      const role = contact.role || 'the opportunity';
+      const saved = Array.isArray(contact.followUpDrafts) ? contact.followUpDrafts[sequenceNo - 1] : null;
+      const subject = saved?.subject || contact.followUpSubject || `Re: ${contact.emailSubject || `${role} at ${company}`}`;
+      const bodies = [
+        `${greeting}\n\nI wanted to briefly follow up on my note about the ${role} opportunity at ${company}. I remain very interested and would appreciate the chance to discuss how I could contribute.\n\nBest regards,\nSohail\nBangalore, India`,
+        `${greeting}\n\nI am checking in once more in case my earlier message got buried. I would be glad to take ownership of the work involved in the ${role} position and help your team move priorities forward.\n\nBest regards,\nSohail\nBangalore, India`,
+        `${greeting}\n\nI understand you may be busy. If this role is being handled by someone else, would you mind pointing me to the right person? I would value a brief conversation about where I could be useful at ${company}.\n\nBest regards,\nSohail\nBangalore, India`,
+        `${greeting}\n\nOne final follow-up from me. I remain interested in the ${role} opportunity, but I understand if the timing is not right. Thank you for considering my note, and I wish you and the team well.\n\nBest regards,\nSohail\nBangalore, India`,
+      ];
+      return { subject, body: saved?.body || (sequenceNo === 1 && contact.followUpBody ? contact.followUpBody : bodies[sequenceNo - 1]) };
     }
 
     // =========================================================================
@@ -578,7 +584,7 @@
     // =========================================================================
     function FollowUpBadge({ dueAt, status, nowMs }) {
       if (!dueAt) return <span className="text-slate-400 text-xs">—</span>;
-      if (status === 'Follow-Up Sent' || status === 'Replied') {
+      if (status === 'Follow-Up Sent' || status === 'Completed' || status === 'Replied') {
         return (
           <span className="inline-flex items-center gap-1 text-xs font-medium text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-full border border-emerald-200">
             <CheckCircleIcon className="w-3 h-3" />
@@ -966,7 +972,8 @@
       const [workspaceLoading, setWorkspaceLoading] = useState(false);
       const [sendingContactId, setSendingContactId] = useState('');
       const [editingFollowUp, setEditingFollowUp] = useState(null);
-      const [followUpDraftForm, setFollowUpDraftForm] = useState({ subject: '', body: '' });
+      const [followUpDraftForm, setFollowUpDraftForm] = useState([]);
+      const [followUpIntervalMinutes, setFollowUpIntervalMinutes] = useState(FOLLOW_UP_DEMO_INTERVAL_MINUTES);
       const [editingOutreach, setEditingOutreach] = useState(null);
       const [outreachDraftForm, setOutreachDraftForm] = useState({ subject: '', body: '' });
       const [outreachGenerating, setOutreachGenerating] = useState(false);
@@ -1340,9 +1347,9 @@
       };
 
       const openFollowUpEditor = (contact) => {
-        const draft = buildFollowUpDraft(contact);
         setEditingFollowUp(contact);
-        setFollowUpDraftForm({ subject: draft.subject, body: draft.body });
+        setFollowUpIntervalMinutes(Number(contact.followUpIntervalMinutes || FOLLOW_UP_DEMO_INTERVAL_MINUTES));
+        setFollowUpDraftForm([1, 2, 3, 4].map(sequenceNo => buildFollowUpDraft(contact, sequenceNo)));
       };
 
       const openOutreachEditor = async (contact) => {
@@ -1401,23 +1408,23 @@ Return valid JSON only.`;
       };
 
       const saveFollowUpDraft = async () => {
-        if (!editingFollowUp || !followUpDraftForm.subject.trim() || !followUpDraftForm.body.trim()) {
-          notify('Add both a subject and message before saving.', 'error');
+        if (!editingFollowUp || followUpDraftForm.length !== 4 || followUpDraftForm.some(d => !d.subject.trim() || !d.body.trim())) {
+          notify('Add a subject and message for all four follow-ups.', 'error');
           return;
         }
-        const updated = { ...editingFollowUp, followUpSubject: followUpDraftForm.subject.trim(), followUpBody: followUpDraftForm.body.trim() };
+        const updated = { ...editingFollowUp, followUpDrafts: followUpDraftForm.map(d => ({ subject: d.subject.trim(), body: d.body.trim() })), followUpIntervalMinutes };
         const next = contacts.map(c => c.id === updated.id ? updated : c);
         setContacts(next);
         saveList(activeEmail, 'contacts', next);
-        if (updated.status === 'Sent' && updated.followUpStatus === 'Pending' && updated.sentAt) {
+        if (updated.status === 'Sent' && updated.sentAt) {
           const { data, error } = await supabaseClient.functions.invoke('reachpilot-gmail', { body: {
             action: 'schedule_follow_up', contactId: updated.id, applicationId: updated.applicationId,
-            to: updated.email, subject: updated.followUpSubject, body: updated.followUpBody, sentAt: updated.sentAt,
+            to: updated.email, drafts: updated.followUpDrafts, intervalMinutes: followUpIntervalMinutes, sentAt: updated.sentAt,
           }});
-          if (error || data?.error) { notify(`Draft saved locally, but the scheduled copy could not be updated: ${data?.error || error.message}`, 'error'); return; }
+          if (error || data?.error) { notify(`Drafts saved in ReachPilot, but pending scheduled copies could not be updated: ${data?.error || error.message}`, 'error'); return; }
         }
         setEditingFollowUp(null);
-        notify('Follow-up draft saved. The saved version will be used automatically.');
+        notify('All four follow-up drafts saved.');
       };
 
       const markSent = (contact, scheduleFollowUp = true) => {
@@ -1431,27 +1438,29 @@ Return valid JSON only.`;
                 sentAt: sent.toISOString(),
                 followUpDueAt: due.toISOString(),
                 followUpStatus: 'Pending',
+                followUpCount: 0,
+                followUpIntervalMinutes: Number(c.followUpIntervalMinutes || FOLLOW_UP_DEMO_INTERVAL_MINUTES),
               }
             : c
         );
         setContacts(nextContacts);
         saveList(activeEmail, 'contacts', nextContacts);
         if (scheduleFollowUp) {
-          const draft = buildFollowUpDraft(contact);
+          const drafts = [1, 2, 3, 4].map(n => buildFollowUpDraft(contact, n));
           supabaseClient.functions.invoke('reachpilot-gmail', { body: {
             action: 'schedule_follow_up', contactId: contact.id, applicationId: contact.applicationId,
-            to: contact.email, subject: draft.subject, body: draft.body, sentAt: sent.toISOString(),
+            to: contact.email, drafts, intervalMinutes: Number(contact.followUpIntervalMinutes || FOLLOW_UP_DEMO_INTERVAL_MINUTES), sentAt: sent.toISOString(),
           }}).then(({ data, error }) => {
             if (error || data?.error) notify(`Email status was saved, but its automatic follow-up could not be scheduled: ${data?.error || error.message}`, 'error');
           });
         }
-        notify(`Marked ${contact.email} as Sent. Follow-up due in 5 minutes.`);
+        notify(`Marked ${contact.email} as Sent. Four follow-ups scheduled.`);
       };
 
-      const sendContactEmail = async (contact, isFollowUp = false) => {
+      const sendContactEmail = async (contact, isFollowUp = false, sequenceNo = 1) => {
         setSendingContactId(contact.id);
         try {
-          const draft = isFollowUp ? buildFollowUpDraft(contact) : { subject: contact.emailSubject, body: contact.emailBody };
+          const draft = isFollowUp ? buildFollowUpDraft(contact, sequenceNo) : { subject: contact.emailSubject, body: contact.emailBody };
           const { data, error } = await supabaseClient.functions.invoke('reachpilot-gmail', {
             body: {
               action: isFollowUp ? 'send_follow_up' : 'send_initial',
@@ -1461,18 +1470,19 @@ Return valid JSON only.`;
               to: contact.email,
               subject: draft.subject,
               body: draft.body,
-              ...(isFollowUp ? {} : { followUp: buildFollowUpDraft(contact) }),
+              sequenceNo,
+              ...(isFollowUp ? {} : { followUps: [1, 2, 3, 4].map(n => buildFollowUpDraft(contact, n)), followUpIntervalMinutes: Number(contact.followUpIntervalMinutes || FOLLOW_UP_DEMO_INTERVAL_MINUTES) }),
             },
           });
           if (error || data?.error) throw new Error(data?.error || error.message);
           if (isFollowUp) {
-            const next = contacts.map(c => c.id === contact.id ? { ...c, followUpStatus: 'Follow-Up Sent', followUpSentAt: new Date().toISOString() } : c);
+            const next = contacts.map(c => c.id === contact.id ? { ...c, followUpCount: Math.max(Number(c.followUpCount || 0), sequenceNo), followUpStatus: sequenceNo >= 4 ? 'Completed' : 'Pending', followUpSentAt: new Date().toISOString() } : c);
             setContacts(next);
             saveList(activeEmail, 'contacts', next);
-            notify(`Follow-up sent to ${contact.email}.`);
+            notify(`Follow-up ${sequenceNo} of 4 sent to ${contact.email}.`);
           } else {
             markSent(contact, false);
-            notify(data?.followUpScheduled === false ? `Email sent to ${contact.email}; follow-up scheduling needs attention.` : `Email sent to ${contact.email}; saved follow-up scheduled for 5 minutes later.`);
+            notify(data?.followUpScheduled === false ? `Email sent to ${contact.email}; follow-up scheduling needs attention.` : `Email sent to ${contact.email}; four follow-ups scheduled.`);
           }
         } catch (error) {
           notify(error.message || 'Gmail could not send this message.', 'error');
@@ -1887,12 +1897,13 @@ Return valid JSON only.`;
                                 <div className="flex items-center gap-2">
                                   <div className="flex flex-col gap-1.5">
                                     <FollowUpBadge dueAt={c.followUpDueAt} status={c.followUpStatus} nowMs={nowMs} />
-                                    <button onClick={() => openFollowUpEditor(c)} className="text-left text-[11px] font-semibold text-sky-700 hover:underline">View / edit draft</button>
+                                    <span className="text-[10px] text-slate-500">{Number(c.followUpCount || 0)}/4 follow-ups sent</span>
+                                    <button onClick={() => openFollowUpEditor(c)} className="text-left text-[11px] font-semibold text-sky-700 hover:underline">View / edit 4 drafts</button>
                                   </div>
                                   {c.status === 'Sent' && c.followUpStatus === 'Pending' && c.followUpDueAt && new Date(c.followUpDueAt).getTime() <= nowMs && (() => {
                                     const draft = buildFollowUpDraft(c);
                                     return gmailReady
-                                      ? <button disabled={sendingContactId === c.id} onClick={() => sendContactEmail(c, true)} className="rounded-lg bg-sky-700 px-2 py-1 text-[11px] font-semibold text-white whitespace-nowrap disabled:opacity-60">{sendingContactId === c.id ? 'Sending…' : 'Send follow-up'}</button>
+                                      ? <button disabled={sendingContactId === c.id} onClick={() => sendContactEmail(c, true, Number(c.followUpCount || 0) + 1)} className="rounded-lg bg-sky-700 px-2 py-1 text-[11px] font-semibold text-white whitespace-nowrap disabled:opacity-60">{sendingContactId === c.id ? 'Sending…' : `Send follow-up ${Number(c.followUpCount || 0) + 1}/4`}</button>
                                       : <a href={buildGmailComposeUrl(c.email, draft.subject, draft.body, activeEmail)} target="_blank" rel="noopener noreferrer" className="rounded-lg bg-sky-700 px-2 py-1 text-[11px] font-semibold text-white whitespace-nowrap">Open follow-up</a>;
                                   })()}
                                   <select
@@ -1988,12 +1999,22 @@ Return valid JSON only.`;
             </section>
           </div>}
           {editingFollowUp && <div className="fixed inset-0 z-[70] flex items-center justify-center bg-slate-950/60 p-4" onClick={() => setEditingFollowUp(null)}>
-            <section className="w-full max-w-2xl rounded-2xl bg-white p-5 shadow-2xl" onClick={e => e.stopPropagation()}>
-              <div className="mb-4 flex items-start justify-between gap-3"><div><h2 className="text-lg font-bold text-slate-900">Follow-up email</h2><p className="mt-1 text-xs text-slate-500">To {editingFollowUp.email} · {editingFollowUp.company || 'Company'} · scheduled 5 minutes after the initial email</p></div><button onClick={() => setEditingFollowUp(null)} className="rounded-lg p-2 text-slate-500 hover:bg-slate-100"><XIcon className="h-5 w-5" /></button></div>
-              <label className="mb-1 block text-xs font-semibold text-slate-600">Subject</label><input value={followUpDraftForm.subject} onChange={e => setFollowUpDraftForm(v => ({ ...v, subject: e.target.value }))} className="mb-4 w-full rounded-lg border border-slate-300 px-3 py-2.5 text-sm text-slate-900" />
-              <label className="mb-1 block text-xs font-semibold text-slate-600">Message</label><textarea rows="9" value={followUpDraftForm.body} onChange={e => setFollowUpDraftForm(v => ({ ...v, body: e.target.value }))} className="w-full resize-y rounded-lg border border-slate-300 px-3 py-3 text-sm leading-6 text-slate-900" />
-              <p className="mt-2 text-[11px] leading-4 text-slate-500">Save keeps your edited version. If you leave it untouched, the default draft is used. A pending scheduled email is updated when you save.</p>
-              <div className="mt-5 flex justify-end gap-2"><button onClick={() => setEditingFollowUp(null)} className="rounded-lg border border-slate-200 px-4 py-2 text-sm font-medium text-slate-600">Cancel</button><button onClick={saveFollowUpDraft} className="rounded-lg bg-slate-900 px-4 py-2 text-sm font-semibold text-white">Save follow-up</button></div>
+            <section className="w-full max-w-3xl max-h-[90vh] overflow-y-auto rounded-2xl bg-white p-5 shadow-2xl" onClick={e => e.stopPropagation()}>
+              <div className="mb-4 flex items-start justify-between gap-3"><div><h2 className="text-lg font-bold text-slate-900">Follow-up sequence · 4 emails</h2><p className="mt-1 text-xs text-slate-500">To {editingFollowUp.email} · {editingFollowUp.company || 'Company'} · {Number(editingFollowUp.followUpCount || 0)}/4 sent</p></div><button onClick={() => setEditingFollowUp(null)} className="rounded-lg p-2 text-slate-500 hover:bg-slate-100"><XIcon className="h-5 w-5" /></button></div>
+              <label className="mb-1 block text-xs font-semibold text-slate-600">Follow-up interval</label>
+              <select value={followUpIntervalMinutes} onChange={e => setFollowUpIntervalMinutes(Number(e.target.value))} className="mb-4 w-full rounded-lg border border-slate-300 px-3 py-2.5 text-sm text-slate-900">
+                <option value={FOLLOW_UP_DEMO_INTERVAL_MINUTES}>Demo · every 5 minutes</option>
+                <option value={FOLLOW_UP_STANDARD_INTERVAL_MINUTES}>Standard · every 40 hours</option>
+              </select>
+              {followUpDraftForm.map((draft, index) => <div key={index} className="mb-4 rounded-xl border border-slate-200 p-4">
+                <div className="mb-3 flex items-center justify-between"><h3 className="text-sm font-bold text-slate-900">Follow-up {index + 1}</h3><span className="text-[11px] text-slate-500">{Number(editingFollowUp.followUpCount || 0) >= index + 1 ? 'Sent' : `Scheduled after ${(index + 1) * followUpIntervalMinutes} minutes`}</span></div>
+                <label className="mb-1 block text-xs font-semibold text-slate-600">Subject</label>
+                <input value={draft.subject} onChange={e => setFollowUpDraftForm(v => v.map((item, i) => i === index ? { ...item, subject: e.target.value } : item))} className="mb-3 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900" />
+                <label className="mb-1 block text-xs font-semibold text-slate-600">Message</label>
+                <textarea rows="4" value={draft.body} onChange={e => setFollowUpDraftForm(v => v.map((item, i) => i === index ? { ...item, body: e.target.value } : item))} className="w-full resize-y rounded-lg border border-slate-300 px-3 py-2.5 text-sm leading-6 text-slate-900" />
+              </div>)}
+              <p className="mt-2 text-[11px] leading-4 text-slate-500">The four messages are sent automatically in order. The selected interval is between messages. Standard mode is 40 hours; demo mode is 5 minutes.</p>
+              <div className="mt-5 flex justify-end gap-2"><button onClick={() => setEditingFollowUp(null)} className="rounded-lg border border-slate-200 px-4 py-2 text-sm font-medium text-slate-600">Cancel</button><button onClick={saveFollowUpDraft} className="rounded-lg bg-slate-900 px-4 py-2 text-sm font-semibold text-white">Save all 4 drafts</button></div>
             </section>
           </div>}
           {previewApp && <ResumeModal application={previewApp} onClose={() => setPreviewApp(null)} />}
