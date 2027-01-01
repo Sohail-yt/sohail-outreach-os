@@ -73,3 +73,8 @@ Fixed an invalid JSX closing-tag sequence in the Contacts Outreach cell. The pre
 ### Resume and personalized contact outreach
 
 Applications show a dedicated **Resume** column with a **PDF** action. Contact outreach drafts are generated on opening the editor using recipient name/title, company, target role, and the saved job description, with company research requested from the configured AI provider. The prompt constrains claims to supplied candidate facts and evidence, keeps messages short, and differentiates founders from other recipients. Contacts also expose **Open in Gmail** and **Send with Gmail** actions.
+
+
+### Four follow-ups
+
+Each initial email schedules four independent follow-up messages. Demo mode spaces them 5 minutes apart. Standard mode spaces them 40 hours apart. Open **View / edit 4 drafts** in Contacts to edit all four messages and choose the interval. ReachPilot refreshes follow-up progress automatically.
