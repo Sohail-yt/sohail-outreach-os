@@ -101,29 +101,19 @@ async function sendGmail(accessToken: string, from: string, to: string, subject:
   return data;
 }
 
-async function updateContact(userId: string, contactId: string, isFollowUp: boolean, sentAt: string, dueAt?: string) {
+async function updateContact(userId: string, contactId: string, sequenceNo: number, sentAt: string, nextDueAt?: string) {
   const rows = await rest(`reachpilot_collections?user_id=eq.${encodeURIComponent(userId)}&collection=eq.contacts&select=payload`);
   const contacts = Array.isArray(rows?.[0]?.payload) ? rows[0].payload : [];
   const payload = contacts.map((contact: Record<string, unknown>) => {
     if (contact.id !== contactId) return contact;
-    return isFollowUp
-      ? { ...contact, followUpStatus: "Follow-Up Sent", followUpSentAt: sentAt }
-      : { ...contact, status: "Sent", sentAt, followUpDueAt: dueAt, followUpStatus: "Pending" };
+    return { ...contact, status: "Sent", followUpCount: Math.max(Number(contact.followUpCount || 0), sequenceNo), followUpStatus: sequenceNo >= 4 ? "Completed" : "Pending", followUpSentAt: sentAt, followUpDueAt: nextDueAt || null };
   });
   if (!rows?.length) throw new Error("The contact was not found in your saved workspace.");
-  await rest(`reachpilot_collections?user_id=eq.${encodeURIComponent(userId)}&collection=eq.contacts`, {
-    method: "PATCH",
-    headers: { Prefer: "return=minimal" },
-    body: JSON.stringify({ payload, updated_at: sentAt }),
-  });
+  await rest(`reachpilot_collections?user_id=eq.${encodeURIComponent(userId)}&collection=eq.contacts`, { method: "PATCH", headers: { Prefer: "return=minimal" }, body: JSON.stringify({ payload, updated_at: sentAt }) });
 }
 
-async function updateJob(userId: string, contactId: string, status: string, sentAt?: string, errorMessage?: string) {
-  await rest(`reachpilot_scheduled_emails?user_id=eq.${encodeURIComponent(userId)}&contact_id=eq.${encodeURIComponent(contactId)}&email_kind=eq.follow_up`, {
-    method: "PATCH",
-    headers: { Prefer: "return=minimal" },
-    body: JSON.stringify({ status, ...(sentAt ? { sent_at: sentAt } : {}), ...(errorMessage ? { last_error: errorMessage.slice(0, 1000) } : {}) }),
-  });
+async function updateJob(userId: string, contactId: string, sequenceNo: number, status: string, sentAt?: string, errorMessage?: string) {
+  await rest(`reachpilot_scheduled_emails?user_id=eq.${encodeURIComponent(userId)}&contact_id=eq.${encodeURIComponent(contactId)}&email_kind=eq.follow_up&sequence_no=eq.${sequenceNo}`, { method: "PATCH", headers: { Prefer: "return=minimal" }, body: JSON.stringify({ status, ...(sentAt ? { sent_at: sentAt } : {}), ...(errorMessage ? { last_error: errorMessage.slice(0, 1000) } : {}) }) });
 }
 
 async function runDueJobs() {
@@ -138,14 +128,16 @@ async function runDueJobs() {
       const account = await rest(`reachpilot_gmail_connections?user_id=eq.${encodeURIComponent(job.user_id)}&select=gmail_email`);
       const contacts = Array.isArray(rows?.[0]?.payload) ? rows[0].payload : [];
       const contact = contacts.find((item: Record<string, unknown>) => item.id === job.contact_id);
-      if (!contact || contact.status !== "Sent" || contact.followUpStatus !== "Pending") {
-        await updateJob(job.user_id, job.contact_id, "cancelled", new Date().toISOString(), "Contact state changed before follow-up.");
+      const sequenceNo = Number(job.sequence_no || 1);
+      if (!contact || contact.status !== "Sent" || contact.followUpStatus === "Replied" || contact.followUpStatus === "Cancelled" || Number(contact.followUpCount || 0) >= sequenceNo) {
+        await updateJob(job.user_id, job.contact_id, sequenceNo, "cancelled", new Date().toISOString(), "Contact state changed or this sequence was already sent.");
         continue;
       }
       await sendGmail(accessToken, account?.[0]?.gmail_email || "", job.to_email, job.subject, job.body);
       const sentAt = new Date().toISOString();
-      await updateJob(job.user_id, job.contact_id, "sent", sentAt);
-      await updateContact(job.user_id, job.contact_id, true, sentAt);
+      await updateJob(job.user_id, job.contact_id, sequenceNo, "sent", sentAt);
+      const later = await rest(`reachpilot_scheduled_emails?user_id=eq.${encodeURIComponent(job.user_id)}&contact_id=eq.${encodeURIComponent(job.contact_id)}&email_kind=eq.follow_up&sequence_no=eq.${sequenceNo + 1}&status=eq.pending&select=due_at`);
+      await updateContact(job.user_id, job.contact_id, sequenceNo, sentAt, later?.[0]?.due_at);
       sent += 1;
     } catch (error) {
       await updateJob(job.user_id, job.contact_id, "failed", undefined, error instanceof Error ? error.message : "Send failed");
@@ -206,20 +198,23 @@ Deno.serve(async (request: Request) => {
     const contactId = String(input.contactId || "");
     const applicationId = String(input.applicationId || "");
     const to = String(input.to || "");
-    const subject = String(input.subject || "");
-    const body = String(input.body || "");
-    if (!contactId || !applicationId || !to || !subject || !body) return reply(400, { error: "The contact and follow-up details are required." });
+    const drafts = Array.isArray(input.drafts) ? input.drafts as Array<Record<string, unknown>> : [];
+    const intervalMinutes = Math.max(5, Math.min(57600, Number(input.intervalMinutes || 5)));
+    if (!contactId || !applicationId || !to || drafts.length !== 4 || drafts.some(d => !String(d.subject || "").trim() || !String(d.body || "").trim())) return reply(400, { error: "Contact details and all four follow-up drafts are required." });
     try {
       const sentAt = String(input.sentAt || new Date().toISOString());
-      const dueAt = new Date(new Date(sentAt).getTime() + 5 * 60 * 1000).toISOString();
-      await updateContact(user.id, contactId, false, sentAt, dueAt);
-      await rest("reachpilot_scheduled_emails?on_conflict=user_id,contact_id,email_kind", {
-        method: "POST",
-        headers: { Prefer: "resolution=merge-duplicates,return=minimal" },
-        body: JSON.stringify({ user_id: user.id, contact_id: contactId, application_id: applicationId, email_kind: "follow_up", to_email: to, subject, body, due_at: dueAt, status: "pending", attempt_count: 0, last_error: null, sent_at: null }),
-      });
-      return reply(200, { scheduled: true, dueAt });
-    } catch (error) { return reply(500, { error: error instanceof Error ? error.message : "Could not schedule the follow-up." }); }
+      const base = new Date(sentAt).getTime();
+      const existing = await rest(`reachpilot_scheduled_emails?user_id=eq.${encodeURIComponent(user.id)}&contact_id=eq.${encodeURIComponent(contactId)}&email_kind=eq.follow_up&select=id,sequence_no,status`);
+      const rows = drafts.map((draft, index) => ({ user_id: user.id, contact_id: contactId, application_id: applicationId, email_kind: "follow_up", sequence_no: index + 1, to_email: to, subject: String(draft.subject).trim(), body: String(draft.body).trim(), due_at: new Date(base + intervalMinutes * 60000 * (index + 1)).toISOString(), status: "pending", attempt_count: 0, last_error: null, sent_at: null }));
+      for (const row of rows) {
+        const prior = (existing || []).find((item: Record<string, unknown>) => Number(item.sequence_no) === row.sequence_no);
+        if (prior?.status === "sent" || prior?.status === "sending" || prior?.status === "cancelled") continue;
+        if (prior?.id) await rest(`reachpilot_scheduled_emails?id=eq.${encodeURIComponent(String(prior.id))}`, { method: "PATCH", headers: { Prefer: "return=minimal" }, body: JSON.stringify({ subject: row.subject, body: row.body, due_at: row.due_at, to_email: row.to_email, status: "pending", attempt_count: 0, last_error: null }) });
+        else await rest("reachpilot_scheduled_emails", { method: "POST", headers: { Prefer: "return=minimal" }, body: JSON.stringify(row) });
+      }
+      await updateContact(user.id, contactId, 0, sentAt, rows[0].due_at);
+      return reply(200, { scheduled: true, followUps: 4, dueAt: rows[0].due_at, intervalMinutes });
+    } catch (error) { return reply(500, { error: error instanceof Error ? error.message : "Could not schedule the follow-ups." }); }
   }
 
   if (input.action === "send_initial" || input.action === "send_follow_up") {
@@ -235,34 +230,19 @@ Deno.serve(async (request: Request) => {
       await sendGmail(accessToken, user.email, to, subject, body);
       const sentAt = new Date().toISOString();
       if (isFollowUp) {
-        await updateJob(user.id, contactId, "sent", sentAt);
-        await updateContact(user.id, contactId, true, sentAt);
+        const sequenceNo = Math.max(1, Math.min(4, Number(input.sequenceNo || 1)));
+        await updateJob(user.id, contactId, sequenceNo, "sent", sentAt);
+        const nextRows = await rest(`reachpilot_scheduled_emails?user_id=eq.${encodeURIComponent(user.id)}&contact_id=eq.${encodeURIComponent(contactId)}&email_kind=eq.follow_up&sequence_no=eq.${sequenceNo + 1}&status=eq.pending&select=due_at`);
+        await updateContact(user.id, contactId, sequenceNo, sentAt, nextRows?.[0]?.due_at);
       } else {
-        const dueAt = new Date(Date.now() + 5 * 60 * 1000).toISOString();
-        await updateContact(user.id, contactId, false, sentAt, dueAt);
-        const followUp = input.followUp && typeof input.followUp === "object" ? input.followUp as Record<string, unknown> : {};
-        try {
-          await rest("reachpilot_scheduled_emails?on_conflict=user_id,contact_id,email_kind", {
-            method: "POST",
-            headers: { Prefer: "resolution=merge-duplicates,return=minimal" },
-            body: JSON.stringify({
-              user_id: user.id,
-              contact_id: contactId,
-              application_id: applicationId,
-              email_kind: "follow_up",
-              to_email: to,
-              subject: String(followUp.subject || `Re: ${subject}`),
-              body: String(followUp.body || "Just checking in on my earlier note. I remain interested and would be happy to share anything useful. Thanks for your time."),
-              due_at: dueAt,
-              status: "pending",
-              attempt_count: 0,
-            }),
-          });
-        } catch {
-          return reply(200, { sent: true, sentAt, followUpScheduled: false, warning: "The email was sent, but the scheduled follow-up could not be saved." });
-        }
+        const intervalMinutes = Math.max(5, Math.min(57600, Number(input.followUpIntervalMinutes || 5)));
+        const drafts = Array.isArray(input.followUps) ? input.followUps as Array<Record<string, unknown>> : [];
+        if (drafts.length !== 4) throw new Error("Four follow-up drafts are required before scheduling.");
+        const rows = drafts.map((draft, index) => ({ user_id: user.id, contact_id: contactId, application_id: applicationId, email_kind: "follow_up", sequence_no: index + 1, to_email: to, subject: String(draft.subject || `Re: ${subject}`), body: String(draft.body || "I wanted to briefly follow up on my previous note. I remain interested and would be glad to discuss how I could contribute.\n\nBest regards,\nSohail\nBangalore, India"), due_at: new Date(Date.now() + intervalMinutes * 60000 * (index + 1)).toISOString(), status: "pending", attempt_count: 0, last_error: null, sent_at: null }));
+        await updateContact(user.id, contactId, 0, sentAt, rows[0].due_at);
+        await rest("reachpilot_scheduled_emails?on_conflict=user_id,contact_id,email_kind,sequence_no", { method: "POST", headers: { Prefer: "resolution=merge-duplicates,return=minimal" }, body: JSON.stringify(rows) });
       }
-      return reply(200, { sent: true, sentAt, followUpScheduled: !isFollowUp, followUpDueAt: isFollowUp ? null : new Date(Date.now() + 5 * 60 * 1000).toISOString() });
+      return reply(200, { sent: true, sentAt, followUpScheduled: !isFollowUp, followUpDueAt: isFollowUp ? null : new Date(Date.now() + 5 * 60 * 1000).toISOString(), followUpsScheduled: isFollowUp ? 0 : 4 });
     } catch (error) {
       return reply(502, { error: error instanceof Error ? error.message : "Gmail could not send this message." });
     }
