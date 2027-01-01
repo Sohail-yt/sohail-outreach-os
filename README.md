@@ -68,3 +68,8 @@ The Contacts Outreach column now provides **View / edit draft** for the initial 
 ### Production hotfix
 
 Fixed an invalid JSX closing-tag sequence in the Contacts Outreach cell. The previous UI cleanup left an unmatched closing `div`, which caused the Babel script to fail and rendered a blank page. The unused copy-draft control was removed with the malformed wrapper; the in-app editor and Gmail send control remain.
+
+
+### Resume and personalized contact outreach
+
+Applications show a dedicated **Resume** column with a **PDF** action. Contact outreach drafts are generated on opening the editor using recipient name/title, company, target role, and the saved job description, with company research requested from the configured AI provider. The prompt constrains claims to supplied candidate facts and evidence, keeps messages short, and differentiates founders from other recipients. Contacts also expose **Open in Gmail** and **Send with Gmail** actions.
