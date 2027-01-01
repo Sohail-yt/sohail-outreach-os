@@ -34,6 +34,7 @@ AI-assisted job application and outreach workspace.
 - Email: Google OAuth and Gmail API through a Supabase Edge Function.
 - AI: user-configured Gemini, OpenAI, DeepSeek, Cloudflare, Sarvam, and APInex endpoints, subject to provider-specific feature support.
 - Browser persistence: localStorage plus authenticated Supabase collection sync.
+- AI provider resilience: transient 429/500/502/503/504 responses are retried up to three attempts with backoff.
 
 ## Deployment
 
