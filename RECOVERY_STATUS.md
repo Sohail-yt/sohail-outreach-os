@@ -15,3 +15,10 @@ The existing production deployment has not been changed by this recovery operati
 - [ ] Recover complete Vercel API source files. Vercel returned truncated source payloads, so no incomplete files were committed.
 - [ ] Recover the original SQL migration text. Live schema/function snapshot is stored, but exact migration history is not reconstructed.
 - [ ] Validate a clean preview build and end-to-end auth, AI proxy, job-page, and Gmail workflows before production promotion.
+
+- [x] Restore and deploy `api/ai-proxy.js` with provider-specific HTTPS endpoint allowlists.
+- [x] Restore and deploy `api/job-page.js` with public URL validation, redirect revalidation, HTML extraction, and timeouts.
+- [x] Verify both API lambdas are present in the production deployment.
+- [x] Smoke-test job-page extraction successfully against a public test page.
+- [x] Verify the production homepage remains HTTP 200.
+- [ ] Perform a live Gemini generation using the user's browser-held API key; no secret was read or copied for testing.
