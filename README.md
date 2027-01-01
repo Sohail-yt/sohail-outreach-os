@@ -58,3 +58,8 @@ This repo includes source and documentation, but not cloud credentials or every 
 - The current demo schedules follow-ups five minutes after the initial message is sent. A contact reply or status change cancels the pending follow-up.
 - The scheduler checks every minute, so a due message is normally sent within about one minute after its five-minute due time.
 - The Supabase organization is on Free. At one invocation per minute, this worker uses approximately 43,200 Edge Function invocations per 30-day month, versus the documented 500,000 monthly Free quota. Actual usage also includes other function calls and database compute is separate.
+
+
+## Contact outreach editor
+
+The Contacts Outreach column now provides **View / edit draft** for the initial email subject and body. Save writes the edited values to the contact record, and **Send with Gmail** sends those saved values. The external Gmail compose shortcut and manual **I sent it** action are removed. The visible Cloud synced badge is removed without disabling Supabase persistence. Printable resumes now show a RESUME heading above the candidate name.
