@@ -78,3 +78,10 @@ Applications show a dedicated **Resume** column with a **PDF** action. Contact o
 ### Four follow-ups
 
 Each initial email schedules four independent follow-up messages. Demo mode spaces them 5 minutes apart. Standard mode spaces them 40 hours apart. Open **View / edit 4 drafts** in Contacts to edit all four messages and choose the interval. ReachPilot refreshes follow-up progress automatically.
+
+
+### Reliable outreach update
+- Context-aware recipient parsing separates names and multi-part roles from email domains.
+- AI outreach and company research use configured research-capable providers with fallback after failures.
+- Outreach actions are View / edit draft, Open in Gmail, and Send from Gmail.
+- Follow-ups use Gmail thread IDs and reply headers to stay in the original conversation. Reconnect Gmail once to approve the requested metadata permission.
