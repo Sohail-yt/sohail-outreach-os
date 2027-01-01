@@ -1,24 +1,27 @@
-# Recovery status
+# Recovery and verification status
 
-- [x] Recovered complete live frontend HTML and verified its closing document tag.
-- [x] Recovered outreach workflow SVG and verified its closing tag.
-- [x] Recovered Vercel root rewrite configuration.
-- [ ] Restore and verify full backend source (`ai-proxy.js`, `job-page.js`).
-- [ ] Restore Supabase Edge Function source and required schema/migration files without secrets.
-- [ ] Validate local reproducible build and environment-variable documentation.
-- [ ] Create and test a preview deployment before any production promotion.
+## Repository and documentation
+- [x] Main frontend source recovered and committed at `src/outputs/launchpad.html`.
+- [x] Vercel root rewrite committed at `vercel.json`.
+- [x] Favicon committed at `favicon.svg`.
+- [x] Vercel API route source committed at `api/ai-proxy.js` and `api/job-page.js`.
+- [x] Active `reachpilot-gmail` Edge Function source committed at `supabase/functions/reachpilot-gmail/index.ts`.
+- [x] Live Supabase schema/RLS/RPC snapshot committed at `supabase/RECOVERED_SCHEMA_SNAPSHOT.md`.
+- [x] AI agent operating instructions added at `AGENTS.md`.
+- [x] A–Z architecture, data flow, dependencies, secret inventory, deployment/rollback process, and known gaps documented at `docs/ARCHITECTURE.md`.
+- [x] Architecture SVG updated at `docs/architecture.svg`.
+- [x] README updated as the AI/repository entry point.
 
-The existing production deployment has not been changed by this recovery operation.
+## Production checks recorded
+- [x] Production homepage returned HTTP 200 in the previous verified deployment.
+- [x] Both Vercel API lambdas were present in the previous verified deployment.
+- [x] `/api/job-page` smoke-tested against a public test page.
+- [x] `/api/ai-proxy` route execution verified with an expected validation response.
+- [ ] Successful live AI generation not yet verified for every provider.
+- [ ] End-to-end Gmail OAuth, real send, and scheduled follow-up not fully verified in this documentation update.
+- [ ] Exact live Supabase cron/scheduler configuration must be inspected with authorized dashboard access.
+- [ ] Exact Vercel Git integration and environment-variable configuration must be inspected live.
+- [ ] Clean reproducible build/CI pipeline not present; frontend currently uses CDN-loaded libraries and a single HTML file.
 
-- [x] Recover and commit the active `reachpilot-gmail` Edge Function source (version 5).
-- [x] Capture the live ReachPilot table columns, visible RLS policies, and database function definitions without row data or secret values.
-- [ ] Recover complete Vercel API source files. Vercel returned truncated source payloads, so no incomplete files were committed.
-- [ ] Recover the original SQL migration text. Live schema/function snapshot is stored, but exact migration history is not reconstructed.
-- [ ] Validate a clean preview build and end-to-end auth, AI proxy, job-page, and Gmail workflows before production promotion.
-
-- [x] Restore and deploy `api/ai-proxy.js` with provider-specific HTTPS endpoint allowlists.
-- [x] Restore and deploy `api/job-page.js` with public URL validation, redirect revalidation, HTML extraction, and timeouts.
-- [x] Verify both API lambdas are present in the production deployment.
-- [x] Smoke-test job-page extraction successfully against a public test page.
-- [x] Verify the production homepage remains HTTP 200.
-- [ ] Perform a live Gemini generation using the user's browser-held API key; no secret was read or copied for testing.
+## Important distinction
+The repository is substantially documented for AI handoff, but it is not a full cloud-account export. Secrets, provider accounts, OAuth configuration, Supabase Vault contents, active cron configuration, Vercel project settings, and user data are intentionally not committed. A future AI must obtain separate authorized access and verify those settings rather than infer them.
