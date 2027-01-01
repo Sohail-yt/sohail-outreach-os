@@ -205,14 +205,18 @@ Deno.serve(async (request: Request) => {
       const sentAt = String(input.sentAt || new Date().toISOString());
       const base = new Date(sentAt).getTime();
       const existing = await rest(`reachpilot_scheduled_emails?user_id=eq.${encodeURIComponent(user.id)}&contact_id=eq.${encodeURIComponent(contactId)}&email_kind=eq.follow_up&select=id,sequence_no,status`);
+      const contactRows = await rest(`reachpilot_collections?user_id=eq.${encodeURIComponent(user.id)}&collection=eq.contacts&select=payload`);
+      const savedContacts = Array.isArray(contactRows?.[0]?.payload) ? contactRows[0].payload : [];
+      const savedContact = savedContacts.find((item: Record<string, unknown>) => item.id === contactId);
+      const sentCount = Math.max(0, Math.min(4, Number(savedContact?.followUpCount || 0)));
       const rows = drafts.map((draft, index) => ({ user_id: user.id, contact_id: contactId, application_id: applicationId, email_kind: "follow_up", sequence_no: index + 1, to_email: to, subject: String(draft.subject).trim(), body: String(draft.body).trim(), due_at: new Date(base + intervalMinutes * 60000 * (index + 1)).toISOString(), status: "pending", attempt_count: 0, last_error: null, sent_at: null }));
       for (const row of rows) {
         const prior = (existing || []).find((item: Record<string, unknown>) => Number(item.sequence_no) === row.sequence_no);
         if (prior?.status === "sent" || prior?.status === "sending" || prior?.status === "cancelled") continue;
-        if (prior?.id) await rest(`reachpilot_scheduled_emails?id=eq.${encodeURIComponent(String(prior.id))}`, { method: "PATCH", headers: { Prefer: "return=minimal" }, body: JSON.stringify({ subject: row.subject, body: row.body, due_at: row.due_at, to_email: row.to_email, status: "pending", attempt_count: 0, last_error: null }) });
+        if (prior?.id) await rest(`reachpilot_scheduled_emails?id=eq.${encodeURIComponent(String(prior.id))}`, { method: "PATCH", headers: { Prefer: "return=minimal" }, body: JSON.stringify({ subject: row.subject, body: row.body, to_email: row.to_email, status: "pending", attempt_count: 0, last_error: null }) });
         else await rest("reachpilot_scheduled_emails", { method: "POST", headers: { Prefer: "return=minimal" }, body: JSON.stringify(row) });
       }
-      await updateContact(user.id, contactId, 0, sentAt, rows[0].due_at);
+      await updateContact(user.id, contactId, sentCount, sentAt, rows[sentCount]?.due_at);
       return reply(200, { scheduled: true, followUps: 4, dueAt: rows[0].due_at, intervalMinutes });
     } catch (error) { return reply(500, { error: error instanceof Error ? error.message : "Could not schedule the follow-ups." }); }
   }
