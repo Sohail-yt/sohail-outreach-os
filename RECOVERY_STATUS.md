@@ -32,3 +32,7 @@ The repository is substantially documented for AI handoff, but it is not a full 
 
 - [x] Added editable, saveable follow-up subject/body and a five-minute demo schedule in both frontend and Gmail Edge Function.
 - [x] Confirmed Supabase organization plan is Free; one-minute polling estimates 43,200 invocations per 30-day month against 500,000 included monthly invocations, before other functions.
+
+- [x] Removed visible Cloud synced badge only; underlying Supabase persistence remains enabled.
+- [x] Added editable outreach subject/body modal and removed Gmail compose shortcut and manual I sent it action.
+- [x] Added RESUME heading above the name in printable resume output.
