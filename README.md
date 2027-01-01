@@ -63,3 +63,8 @@ This repo includes source and documentation, but not cloud credentials or every 
 ## Contact outreach editor
 
 The Contacts Outreach column now provides **View / edit draft** for the initial email subject and body. Save writes the edited values to the contact record, and **Send with Gmail** sends those saved values. The external Gmail compose shortcut and manual **I sent it** action are removed. The visible Cloud synced badge is removed without disabling Supabase persistence. Printable resumes now show a RESUME heading above the candidate name.
+
+
+### Production hotfix
+
+Fixed an invalid JSX closing-tag sequence in the Contacts Outreach cell. The previous UI cleanup left an unmatched closing `div`, which caused the Babel script to fail and rendered a blank page. The unused copy-draft control was removed with the malformed wrapper; the in-app editor and Gmail send control remain.
