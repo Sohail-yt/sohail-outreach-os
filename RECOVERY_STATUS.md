@@ -38,3 +38,8 @@ The repository is substantially documented for AI handoff, but it is not a full 
 - [x] Added RESUME heading above the name in printable resume output.
 
 - [x] Fixed unmatched JSX closing element in Contacts Outreach cell that caused a blank screen; verified source structure and deployed hotfix.
+
+- [x] Added dedicated Resume column with PDF action.
+- [x] Improved contact-name parsing for plain-text and Apollo-linked names.
+- [x] Added AI-generated recipient-specific cold outreach draft flow with evidence and truthfulness constraints.
+- [x] Restored Open in Gmail while retaining Send with Gmail.
