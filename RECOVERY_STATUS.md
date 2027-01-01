@@ -9,3 +9,9 @@
 - [ ] Create and test a preview deployment before any production promotion.
 
 The existing production deployment has not been changed by this recovery operation.
+
+- [x] Recover and commit the active `reachpilot-gmail` Edge Function source (version 5).
+- [x] Capture the live ReachPilot table columns, visible RLS policies, and database function definitions without row data or secret values.
+- [ ] Recover complete Vercel API source files. Vercel returned truncated source payloads, so no incomplete files were committed.
+- [ ] Recover the original SQL migration text. Live schema/function snapshot is stored, but exact migration history is not reconstructed.
+- [ ] Validate a clean preview build and end-to-end auth, AI proxy, job-page, and Gmail workflows before production promotion.
