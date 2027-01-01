@@ -195,3 +195,9 @@ A repository copy alone does not grant access to Vercel, Supabase, Google, or AI
 - Documented repository layout, frontend runtime, localStorage, Supabase tables/RLS, AI provider proxy, job-page import, Gmail sending, scheduled follow-ups, secrets inventory, hosting, deployment, rollback, verification, and known gaps.
 - Added agent operating instructions so a future AI can safely navigate and change the project.
 - Updated architecture diagram to show the actual browser/local persistence and cloud service boundaries.
+
+### 2027-01-01 — Handle transient AI provider 503 responses
+- Updated the shared browser-side provider request helper to retry HTTP 429, 500, 502, 503, and 504 responses up to three attempts with exponential backoff, honoring a bounded `Retry-After` value when supplied.
+- Added a clearer provider error message after retries are exhausted so users know the provider may be temporarily unavailable or rate-limited.
+- This does not eliminate provider-side outages or quota limits; it reduces failures caused by brief transient interruptions.
+- Verification: source change committed. Production deployment and live provider generation still require post-deploy checks and a user-configured provider key.
