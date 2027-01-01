@@ -1,0 +1,1922 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ReachPilot | Job search, with a plan</title>
+
+  <!-- Tailwind CSS via CDN for zero-build styling -->
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <!-- React 18 + ReactDOM 18 + Babel Standalone for single-file execution -->
+  <script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+  <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
+  <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+
+  <style>
+    /* Print-only rules so window.print() outputs strictly the 1-page A4 monochrome resume */
+    @media print {
+      @page {
+        size: A4 portrait;
+        margin: 12mm;
+      }
+      body * {
+        visibility: hidden;
+      }
+      #printable-resume,
+      #printable-resume * {
+        visibility: visible;
+      }
+      #printable-resume {
+        position: absolute;
+        left: 0;
+        top: 0;
+        width: 100%;
+        margin: 0;
+        padding: 0;
+        box-shadow: none !important;
+      }
+    }
+    html.reachpilot-dark body { background:#0b1220 !important; color:#e2e8f0 !important; }
+    html.reachpilot-dark .bg-white { background-color:#111c2e !important; }
+    html.reachpilot-dark .bg-slate-50, html.reachpilot-dark .bg-slate-100 { background-color:#0b1220 !important; }
+    html.reachpilot-dark .bg-slate-50\/60 { background-color:#111c2e !important; }
+    html.reachpilot-dark [class*="text-slate-900"], html.reachpilot-dark [class*="text-slate-800"] { color:#e2e8f0 !important; }
+    html.reachpilot-dark [class*="text-slate-700"], html.reachpilot-dark [class*="text-slate-600"], html.reachpilot-dark [class*="text-slate-500"] { color:#a8b6ca !important; }
+    html.reachpilot-dark [class*="border-slate-"] { border-color:#29384d !important; }
+    html.reachpilot-dark input, html.reachpilot-dark textarea, html.reachpilot-dark select { background:#0b1220 !important; color:#e2e8f0 !important; border-color:#3b4b61 !important; }
+    html.reachpilot-dark table thead { background:#152238 !important; }
+    html.reachpilot-dark table tbody tr:hover { background:#17253a !important; }
+    html.reachpilot-dark nav { background-color:rgba(17,28,46,.95) !important; }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-900 antialiased">
+  <div id="root"></div>
+
+  <script type="text/babel">
+    const { useState, useEffect, useMemo } = React;
+
+    // =========================================================================
+    // 1. INLINE SVG ICONS (Zero external icon dependency issues)
+    // =========================================================================
+    const Icon = ({ path, className = 'w-4 h-4' }) => (
+      <svg
+        xmlns="http://www.w3.org/2000/svg"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="2"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        className={className}
+      >
+        {path}
+      </svg>
+    );
+
+    const BriefcaseIcon = (props) => (
+      <Icon
+        {...props}
+        path={
+          <>
+            <rect width="20" height="14" x="2" y="7" rx="2" ry="2" />
+            <path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16" />
+          </>
+        }
+      />
+    );
+
+    const MailIcon = (props) => (
+      <Icon
+        {...props}
+        path={
+          <>
+            <rect width="20" height="16" x="2" y="4" rx="2" />
+            <path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7" />
+          </>
+        }
+      />
+    );
+
+    const FileTextIcon = (props) => (
+      <Icon
+        {...props}
+        path={
+          <>
+            <path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z" />
+            <path d="M14 2v4a2 2 0 0 0 2 2h4" />
+            <path d="M10 9H8" />
+            <path d="M16 13H8" />
+            <path d="M16 17H8" />
+          </>
+        }
+      />
+    );
+
+    const SendIcon = (props) => (
+      <Icon
+        {...props}
+        path={
+          <>
+            <path d="m22 2-7 20-4-9-9-4Z" />
+            <path d="M22 2 11 13" />
+          </>
+        }
+      />
+    );
+
+    const CheckCircleIcon = (props) => (
+      <Icon
+        {...props}
+        path={
+          <>
+            <circle cx="12" cy="12" r="10" />
+            <path d="m9 12 2 2 4-4" />
+          </>
+        }
+      />
+    );
+
+    const ClockIcon = (props) => (
+      <Icon
+        {...props}
+        path={
+          <>
+            <circle cx="12" cy="12" r="10" />
+            <polyline points="12 6 12 12 16 14" />
+          </>
+        }
+      />
+    );
+
+    const TrashIcon = (props) => (
+      <Icon
+        {...props}
+        path={
+          <>
+            <path d="M3 6h18" />
+            <path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6" />
+            <path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2" />
+          </>
+        }
+      />
+    );
+
+    const PlusIcon = (props) => (
+      <Icon
+        {...props}
+        path={
+          <>
+            <path d="M5 12h14" />
+            <path d="M12 5v14" />
+          </>
+        }
+      />
+    );
+
+    const ExternalLinkIcon = (props) => (
+      <Icon
+        {...props}
+        path={
+          <>
+            <path d="M15 3h6v6" />
+            <path d="M10 14 21 3" />
+            <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6" />
+          </>
+        }
+      />
+    );
+
+    const PrinterIcon = (props) => (
+      <Icon
+        {...props}
+        path={
+          <>
+            <path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2" />
+            <path d="M6 9V3a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v6" />
+            <rect x="6" y="14" width="12" height="8" rx="1" />
+          </>
+        }
+      />
+    );
+
+    const LogOutIcon = (props) => (
+      <Icon
+        {...props}
+        path={
+          <>
+            <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
+            <polyline points="16 17 21 12 16 7" />
+            <line x1="21" x2="9" y1="12" y2="12" />
+          </>
+        }
+      />
+    );
+
+    const UsersIcon = (props) => (
+      <Icon
+        {...props}
+        path={
+          <>
+            <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />
+            <circle cx="9" cy="7" r="4" />
+            <path d="M22 21v-2a4 4 0 0 0-3-3.87" />
+            <path d="M16 3.13a4 4 0 0 1 0 7.75" />
+          </>
+        }
+      />
+    );
+
+    const SparklesIcon = (props) => (
+      <Icon
+        {...props}
+        path={
+          <>
+            <path d="m12 3-1.912 5.813a2 2 0 0 1-1.275 1.275L3 12l5.813 1.912a2 2 0 0 1 1.275 1.275L12 21l1.912-5.813a2 2 0 0 1 1.275-1.275L21 12l-5.813-1.912a2 2 0 0 1-1.275-1.275L12 3Z" />
+          </>
+        }
+      />
+    );
+
+    const XIcon = (props) => (
+      <Icon
+        {...props}
+        path={
+          <>
+            <path d="M18 6 6 18" />
+            <path d="m6 6 12 12" />
+          </>
+        }
+      />
+    );
+
+    const CopyIcon = (props) => (
+      <Icon
+        {...props}
+        path={
+          <>
+            <rect width="14" height="14" x="8" y="8" rx="2" ry="2" />
+            <path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2" />
+          </>
+        }
+      />
+    );
+
+    const SettingsIcon = (props) => (
+      <Icon
+        {...props}
+        path={
+          <>
+            <circle cx="12" cy="12" r="3" />
+            <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z" />
+          </>
+        }
+      />
+    );
+
+    // =========================================================================
+    // 2. ISOLATED PER-GMAIL STORAGE HELPERS
+    // =========================================================================
+    const ACTIVE_EMAIL_KEY = 'job_pipeline_active_email_v2';
+    const SAVED_ACCOUNTS_KEY = 'job_pipeline_accounts_v2';
+    const GEMINI_KEY_STORAGE = 'job_pipeline_gemini_api_key_v2';
+    const PRODUCTION_APP_URL = 'https://sohail-outreach-os.vercel.app/';
+    const SUPABASE_URL = 'https://gtvbcxhhtqsikxynkkji.supabase.co';
+    const SUPABASE_PUBLISHABLE_KEY = 'sb_publishable_nsYadKPLAfYe3HjkPq5nvQ_A7-wPwb4';
+    const supabaseClient = window.supabase?.createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, {
+      auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true }
+    });
+
+    function storageKey(email, type) {
+      return `job_pipeline_${type}_${(email || 'default').trim().toLowerCase()}`;
+    }
+
+    function loadList(email, type) {
+      try {
+        const raw = localStorage.getItem(storageKey(email, type));
+        return raw ? JSON.parse(raw) : [];
+      } catch {
+        return [];
+      }
+    }
+
+    function saveList(email, type, list) {
+      try {
+        localStorage.setItem(storageKey(email, type), JSON.stringify(list));
+      } catch (err) {
+        console.error('Storage save failed:', err);
+      }
+      const userId = window.reachpilotUserId;
+      if (userId && supabaseClient) {
+        supabaseClient.from('reachpilot_collections')
+          .upsert({ user_id: userId, collection: type, payload: list, updated_at: new Date().toISOString() }, { onConflict: 'user_id,collection' })
+          .then(({ error }) => { if (error) console.error('Cloud save failed:', error.message); });
+      }
+    }
+
+    function loadAccounts() {
+      try {
+        const raw = localStorage.getItem(SAVED_ACCOUNTS_KEY);
+        return raw ? JSON.parse(raw) : [];
+      } catch {
+        return [];
+      }
+    }
+
+    function addAccount(email) {
+      const clean = email.trim().toLowerCase();
+      if (!clean) return loadAccounts();
+      const updated = Array.from(new Set([clean, ...loadAccounts()]));
+      try {
+        localStorage.setItem(SAVED_ACCOUNTS_KEY, JSON.stringify(updated));
+      } catch {}
+      return updated;
+    }
+
+    // =========================================================================
+    // 3. CANDIDATE PROFILE & ONLINE AI GENERATOR
+    // =========================================================================
+    async function providerFetch(endpoint, options) {
+      const proxy = location.protocol === 'file:' ? 'http://127.0.0.1:4174' : '';
+      return fetch(`${proxy}/api/ai-proxy?url=${encodeURIComponent(endpoint)}`, options);
+    }
+
+    function providerErrorMessage(provider, status, detail = '') {
+      if (provider.toLowerCase() === 'apinex' && status === 404) {
+        return `APInex could not find the selected model. Open API settings and paste an exact model ID from your APInex model catalog. ${detail}`.trim();
+      }
+      if (provider === 'cloudflare' && status === 402) {
+        return `Cloudflare returned HTTP 402: its AI Gateway search needs available credits or a search provider key configured on the gateway. To avoid adding billing, switch the active provider to Gemini or DeepSeek. ${detail}`.trim();
+      }
+      if (provider === 'cloudflare' && (status === 401 || status === 403)) {
+        return `Cloudflare rejected this token (HTTP ${status}). Check that the Account ID matches the token and that it has Account → Workers AI → Read. Job and company web search also needs Account → AI Gateway → Read. ${detail}`.trim();
+      }
+      if (status === 401 || status === 403) return `${provider} rejected this API key (HTTP ${status}). Check that the key is active and belongs to this provider.`;
+      return detail || `${provider} request failed (HTTP ${status}).`;
+    }
+
+    const CANDIDATE_PROFILE = `Candidate profile not configured. Do not invent names, contact details, employers, education, dates, metrics, or achievements. Generate only a draft structure with clearly marked placeholders until the user provides profile details.`;
+
+    function buildLocalAssets({ jdText, companyOverride, roleOverride }) {
+      const cleanText = (jdText || '').trim();
+      const firstLine = cleanText.split('\n').find((l) => l.trim()) || '';
+      const company = companyOverride || (cleanText.match(/(?:at|company[:\s]+)\s*([A-Z][A-Za-z0-9&.\- ]{1,35})/) || [])[1]?.trim() || 'Company name needed';
+      const role = roleOverride || (cleanText.match(/(?:role|position|job title)[:\s]+([^\n|]{3,60})/i) || [])[1]?.trim() || firstLine.slice(0, 55) || 'Role name needed';
+      return { company, role, locationComp: 'Add details from the job description', emailSubject: `${role} at ${company}`, emailBody: `Hi,\n\nI’m interested in the ${role} opportunity at ${company}. My experience includes [add relevant experience from your profile]. The job’s focus on [specific requirement] aligns with my background in [verified skill or achievement].\n\nWould you be available for a brief conversation? I’d be glad to share more about my experience.\n\nBest,\n[Your name]`, resume: { summary: `Add a truthful summary of your experience tailored to ${role} at ${company}.`, experience: [], achievements: [], skills: [] } };
+    }
+
+    async function generateCompatibleAssets({ jdText, companyOverride, roleOverride, provider, apiKey, cloudflareAccountId, apinexModel }) {
+      if (!apiKey?.trim()) return buildLocalAssets({ jdText, companyOverride, roleOverride });
+      const prompt = `Create JSON only for a job application with fields company, role, locationComp, emailSubject, emailBody, and resume. The resume object must contain summary, experience (array of {company,role,location,period,bullets}), achievements (array of {title,detail}), and skills (array of {category,items}). Do not invent any personal experience, metrics, education, or contact details. Use explicit placeholders where candidate facts are missing. Tailor the materials only to this job description.\nCandidate profile: ${CANDIDATE_PROFILE}\nJob description: ${jdText}\nCompany override: ${companyOverride || 'extract'}\nRole override: ${roleOverride || 'extract'}`;
+      let endpoint, headers, model;
+      if (provider === 'openai') {
+        endpoint = 'https://api.openai.com/v1/chat/completions'; model = 'gpt-4.1-mini'; headers = { Authorization: `Bearer ${apiKey}` };
+      } else if (provider === 'deepseek') {
+        endpoint = 'https://api.deepseek.com/chat/completions'; model = 'deepseek-flash'; headers = { Authorization: `Bearer ${apiKey}` };
+      } else if (provider === 'sarvam') {
+        endpoint = 'https://api.sarvam.ai/v2/chat/completions'; model = 'sarvam-105b'; headers = { Authorization: `Bearer ${apiKey}`, 'api-subscription-key': apiKey };
+      } else if (provider === 'apinex') {
+        endpoint = 'https://api.apinex.bond/v1/chat/completions'; model = apinexModel || 'deepseek-v4-flash'; headers = { Authorization: `Bearer ${apiKey}` };
+      } else if (provider === 'cloudflare') {
+        if (!cloudflareAccountId) throw new Error('Add your Cloudflare Account ID in AI API Settings.');
+        endpoint = `https://api.cloudflare.com/client/v4/accounts/${encodeURIComponent(cloudflareAccountId)}/ai/v1/chat/completions`;
+        model = '@cf/meta/llama-3.3-70b-instruct-fp8-fast'; headers = { Authorization: `Bearer ${apiKey}`, 'cf-aig-gateway-id': 'default' };
+      } else throw new Error('Choose a supported AI provider.');
+      const response = await providerFetch(endpoint, { method: 'POST', headers: { ...headers, 'Content-Type': 'application/json' }, body: JSON.stringify({ model, messages: [{ role: 'user', content: prompt }], response_format: { type: 'json_object' } }) });
+      const payload = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(providerErrorMessage(provider, response.status, payload?.error?.message || payload?.errors?.[0]?.message || ''));
+      const content = payload?.choices?.[0]?.message?.content || payload?.result?.response;
+      if (!content) throw new Error(`${provider} returned no application data.`);
+      try { return JSON.parse(content); } catch { throw new Error(`${provider} returned invalid JSON. Try again or switch providers.`); }
+    }
+
+    async function generateAssets({ jdText, companyOverride, roleOverride, provider, apiKey, cloudflareAccountId, apinexModel }) {
+      if (!apiKey?.trim()) return buildLocalAssets({ jdText, companyOverride, roleOverride });
+      if (provider !== 'gemini') return generateCompatibleAssets({ jdText, companyOverride, roleOverride, provider, apiKey, cloudflareAccountId, apinexModel });
+
+      try {
+        const url = 'https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent';
+
+        const prompt = `Extract company, role, locationComp, and generate a concise human cold outreach email (emailSubject, emailBody, 90-130 words) and tailored 1-page A4 resume JSON strictly grounded in this candidate profile:\n${CANDIDATE_PROFILE}\n\nJob Description:\n${jdText}\nCompany Override: ${
+          companyOverride || 'auto'
+        }\nRole Override: ${roleOverride || 'auto'}`;
+
+        const res = await providerFetch(url, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'x-goog-api-key': apiKey },
+          body: JSON.stringify({
+            contents: [{ parts: [{ text: prompt }] }],
+            generationConfig: {
+              responseMimeType: 'application/json',
+              responseSchema: {
+                type: 'OBJECT',
+                properties: {
+                  company: { type: 'STRING' },
+                  role: { type: 'STRING' },
+                  locationComp: { type: 'STRING' },
+                  emailSubject: { type: 'STRING' },
+                  emailBody: { type: 'STRING' },
+                  resume: {
+                    type: 'OBJECT',
+                    properties: {
+                      summary: { type: 'STRING' },
+                      experience: {
+                        type: 'ARRAY',
+                        items: {
+                          type: 'OBJECT',
+                          properties: {
+                            company: { type: 'STRING' },
+                            role: { type: 'STRING' },
+                            location: { type: 'STRING' },
+                            period: { type: 'STRING' },
+                            bullets: { type: 'ARRAY', items: { type: 'STRING' } },
+                          },
+                          required: ['company', 'role', 'location', 'period', 'bullets'],
+                        },
+                      },
+                      achievements: {
+                        type: 'ARRAY',
+                        items: {
+                          type: 'OBJECT',
+                          properties: {
+                            title: { type: 'STRING' },
+                            detail: { type: 'STRING' },
+                          },
+                          required: ['title', 'detail'],
+                        },
+                      },
+                      skills: {
+                        type: 'ARRAY',
+                        items: {
+                          type: 'OBJECT',
+                          properties: {
+                            category: { type: 'STRING' },
+                            items: { type: 'STRING' },
+                          },
+                          required: ['category', 'items'],
+                        },
+                      },
+                    },
+                    required: ['summary', 'experience', 'achievements', 'skills'],
+                  },
+                },
+                required: ['company', 'role', 'locationComp', 'emailSubject', 'emailBody', 'resume'],
+              },
+            },
+          }),
+        });
+
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const json = await res.json();
+        const text = json?.candidates?.[0]?.content?.parts?.[0]?.text;
+        if (!text) throw new Error('Empty AI response');
+        return JSON.parse(text);
+      } catch (err) {
+        console.warn('AI generation failed:', err);
+        throw err;
+      }
+    }
+
+    // =========================================================================
+    // 4. FORMATTERS & HELPERS
+    // =========================================================================
+    function parseEmails(raw) {
+      return Array.from(
+        new Set(
+          (raw || '')
+            .split(/[\n,;]+/)
+            .map((e) => e.trim())
+            .filter((e) => e.length > 3 && e.includes('@'))
+        )
+      );
+    }
+
+    function formatDateTime(iso) {
+      if (!iso) return '—';
+      const d = new Date(iso);
+      return Number.isNaN(d.getTime())
+        ? '—'
+        : d.toLocaleString(undefined, {
+            month: 'short',
+            day: 'numeric',
+            hour: '2-digit',
+            minute: '2-digit',
+          });
+    }
+
+    function buildGmailComposeUrl(to, subject, body, authUserEmail) {
+      const params = new URLSearchParams({
+        view: 'cm',
+        fs: '1',
+        to: to || '',
+        su: subject || '',
+        body: body || '',
+      });
+      if (authUserEmail && authUserEmail.includes('@')) {
+        params.set('authuser', authUserEmail);
+      }
+      return `https://mail.google.com/mail/?${params.toString()}`;
+    }
+
+    async function sendGmailMessage(accessToken, from, to, subject, body) {
+      const raw = [
+        `From: ${from}`,
+        `To: ${to}`,
+        `Subject: ${subject || ''}`,
+        'MIME-Version: 1.0',
+        'Content-Type: text/plain; charset=UTF-8',
+        'Content-Transfer-Encoding: 8bit',
+        '',
+        body || '',
+      ].join('\r\n');
+      const bytes = new TextEncoder().encode(raw);
+      let binary = '';
+      for (const byte of bytes) binary += String.fromCharCode(byte);
+      const encoded = btoa(binary).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/g, '');
+      const response = await fetch('https://gmail.googleapis.com/gmail/v1/users/me/messages/send', {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${accessToken}`, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ raw: encoded }),
+      });
+      const payload = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(payload?.error?.message || `Gmail could not send this message (HTTP ${response.status}). Reconnect Gmail and try again.`);
+      return payload;
+    }
+
+    const FOLLOW_UP_DELAY_MS = 40 * 60 * 60 * 1000;
+    function buildFollowUpDraft(contact) {
+      const firstName = (contact.contactName || '').trim().split(/\s+/)[0];
+      const greeting = firstName && !firstName.includes('@') ? `Hi ${firstName},` : 'Hi there,';
+      const company = contact.company || 'your team';
+      const role = contact.applicationRole || contact.role || 'the opportunity';
+      return {
+        subject: `Re: ${contact.emailSubject || `${role} at ${company}`}`,
+        body: `${greeting}\n\nQuick nudge in case my last note got buried under an inbox avalanche. I’m still interested in ${role} at ${company} and would be glad to share a short overview. If the timing isn’t right, no worries at all.\n\nThanks,\n[Your name]`,
+      };
+    }
+
+    // =========================================================================
+    // 5. FOLLOW-UP COUNTDOWN & A4 RESUME MODAL
+    // =========================================================================
+    function FollowUpBadge({ dueAt, status, nowMs }) {
+      if (!dueAt) return <span className="text-slate-400 text-xs">—</span>;
+      if (status === 'Follow-Up Sent' || status === 'Replied') {
+        return (
+          <span className="inline-flex items-center gap-1 text-xs font-medium text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-full border border-emerald-200">
+            <CheckCircleIcon className="w-3 h-3" />
+            {status}
+          </span>
+        );
+      }
+      const diffSec = Math.floor((new Date(dueAt).getTime() - nowMs) / 1000);
+      if (diffSec <= 0) {
+        return (
+          <span className="inline-flex items-center gap-1 text-xs font-semibold text-rose-700 bg-rose-50 px-2 py-0.5 rounded-full border border-rose-200">
+            <ClockIcon className="w-3 h-3" />
+            Due Now
+          </span>
+        );
+      }
+      const days = Math.floor(diffSec / 86400);
+      const hours = Math.floor((diffSec % 86400) / 3600);
+      const mins = Math.floor((diffSec % 3600) / 60);
+      return (
+        <span className="inline-flex items-center gap-1 text-xs font-medium text-amber-700 bg-amber-50 px-2 py-0.5 rounded-full border border-amber-200">
+          <ClockIcon className="w-3 h-3" />
+          {days ? `${days}d ${hours}h` : hours ? `${hours}h ${mins}m` : `${mins}m`}
+        </span>
+      );
+    }
+
+    function ResumeModal({ application, onClose }) {
+      if (!application?.resume) return null;
+      const { resume, company, role } = application;
+
+      return (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 backdrop-blur-sm p-2 sm:p-4 overflow-y-auto print:static print:p-0 print:bg-white">
+          <div className="bg-white rounded-xl shadow-2xl w-full max-w-4xl max-h-[92vh] flex flex-col overflow-hidden print:shadow-none print:max-w-none print:max-h-none">
+            <div className="flex items-center justify-between px-4 sm:px-6 py-3.5 border-b border-slate-200 bg-slate-50 print:hidden">
+              <div>
+                <h3 className="text-sm sm:text-base font-semibold text-slate-900">
+                  1-Page Resume — {company}
+                </h3>
+                <p className="text-xs text-slate-500">{role} • A4 Monochrome</p>
+              </div>
+              <div className="flex items-center gap-2">
+                <button
+                  onClick={() => window.print()}
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-slate-900 hover:bg-slate-800 text-white text-xs sm:text-sm font-medium rounded-lg cursor-pointer"
+                >
+                  <PrinterIcon className="w-4 h-4" />
+                  Print / PDF
+                </button>
+                <button
+                  onClick={onClose}
+                  className="p-2 text-slate-500 hover:text-slate-900 hover:bg-slate-200 rounded-lg cursor-pointer"
+                  aria-label="Close"
+                >
+                  <XIcon className="w-5 h-5" />
+                </button>
+              </div>
+            </div>
+
+            <div className="overflow-y-auto p-3 sm:p-6 bg-slate-100 flex justify-center print:p-0 print:bg-white print:overflow-visible">
+              <div
+                id="printable-resume"
+                className="bg-white text-black w-full max-w-[210mm] min-h-[297mm] p-6 sm:p-[14mm] shadow-md print:shadow-none print:p-0"
+                style={{ fontFamily: 'Arial, Helvetica, sans-serif', color: '#000000' }}
+              >
+                <div className="text-center pb-2.5 border-b border-black">
+                  <h1 className="text-[20px] font-bold tracking-wide uppercase">
+                    [YOUR NAME]
+                  </h1>
+                  <p className="text-[10.5px] mt-1">
+                    [City] | [Phone] | [Email] | [LinkedIn]
+                  </p>
+                </div>
+
+                <div className="mt-3">
+                  <h2 className="text-[11px] font-bold uppercase tracking-wider border-b border-black pb-0.5 mb-1.5">
+                    SUMMARY
+                  </h2>
+                  <p className="text-[10.5px] leading-[1.42]">{resume.summary}</p>
+                </div>
+
+                <div className="mt-3">
+                  <h2 className="text-[11px] font-bold uppercase tracking-wider border-b border-black pb-0.5 mb-1.5">
+                    EXPERIENCE
+                  </h2>
+                  <div className="space-y-2.5">
+                    {(resume.experience || []).map((exp, idx) => (
+                      <div key={idx}>
+                        <div className="flex justify-between items-baseline">
+                          <span className="text-[11px] font-bold">{exp.company}</span>
+                          <span className="text-[10px]">{exp.location}</span>
+                        </div>
+                        <div className="flex justify-between items-baseline mb-1">
+                          <span className="text-[10.5px] italic">{exp.role}</span>
+                          <span className="text-[10px]">{exp.period}</span>
+                        </div>
+                        <ul className="list-disc pl-4 space-y-0.5">
+                          {(exp.bullets || []).map((b, i) => (
+                            <li key={i} className="text-[10.2px] leading-[1.38]">
+                              {b}
+                            </li>
+                          ))}
+                        </ul>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+
+                {resume.achievements?.length > 0 && (
+                  <div className="mt-3">
+                    <h2 className="text-[11px] font-bold uppercase tracking-wider border-b border-black pb-0.5 mb-1.5">
+                      KEY ACHIEVEMENTS
+                    </h2>
+                    <ul className="list-disc pl-4 space-y-0.5">
+                      {resume.achievements.map((a, idx) => (
+                        <li key={idx} className="text-[10.2px] leading-[1.38]">
+                          <span className="font-bold">{a.title}:</span> {a.detail}
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
+
+                {resume.skills?.length > 0 && (
+                  <div className="mt-3">
+                    <h2 className="text-[11px] font-bold uppercase tracking-wider border-b border-black pb-0.5 mb-1.5">
+                      CORE SKILLS &amp; TOOLS
+                    </h2>
+                    <div className="space-y-0.5">
+                      {resume.skills.map((s, idx) => (
+                        <p key={idx} className="text-[10.2px] leading-[1.38]">
+                          <span className="font-bold">{s.category}:</span> {s.items}
+                        </p>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
+                <div className="mt-3">
+                  <h2 className="text-[11px] font-bold uppercase tracking-wider border-b border-black pb-0.5 mb-1.5">
+                    EDUCATION
+                  </h2>
+                  <div className="space-y-1 text-[10.2px]">
+                    <div className="flex justify-between">
+                      <span>
+                        <span className="font-bold">[Add education from your profile]</span>
+                      </span>
+                      <span></span>
+                    </div>
+                    <div className="flex justify-between">
+                      <span>
+                        
+                      </span>
+                      <span></span>
+                    </div>
+                    <div className="flex justify-between">
+                      <span>
+                        <span className="font-bold"></span> — Class X
+                      </span>
+                      <span>CGPA: 9.0/10 | Tirupati</span>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      );
+    }
+
+    // =========================================================================
+    // 6. MAIN APP
+    // =========================================================================
+    function guessJobFields(text) {
+      const raw = (text || '').trim();
+      const lines = raw.split(/\r?\n/).map(x => x.trim().replace(/^[-•*\s]+/, '')).filter(Boolean);
+      const clean = value => (value || '').replace(/\s+/g, ' ').replace(/[|,;:.-]+$/, '').trim();
+      let company = '';
+      let role = '';
+      const jobId = raw.match(/\bP\s*[-#:]?\s*\d{5,10}\b/i)?.[0]?.replace(/\s+/g, '').toUpperCase() || '';
+      const urlText = raw.match(/https?:\/\/[^\s)]+/i)?.[0];
+      if (urlText) {
+        try {
+          const parsed = new URL(urlText);
+          const host = parsed.hostname.replace(/^www\./, '').split('.')[0];
+          if (host && !/linkedin|indeed|glassdoor|workday|greenhouse|lever|ashby|workatastartup|jobs|careers/i.test(host)) company = host.replace(/[-_]/g, ' ').replace(/\b\w/g, c => c.toUpperCase());
+          let slug = decodeURIComponent(parsed.pathname.split('/').filter(Boolean).join(' ')).replace(/\.(html?|aspx?)$/i, '').replace(/[-_]+/g, ' ');
+          if (jobId) slug = slug.replace(new RegExp(jobId.replace(/([.*+?^${}()|[\]\\])/g, '\\$1'), 'ig'), ' ');
+          slug = slug.replace(/\b(?:job|jobs|careers|career|opening|req(?:uisition)?|apply|zillow|greenhouse|lever|ashby)\b/ig, ' ').replace(/\b\d{5,}\b/g, ' ').replace(/\s+/g, ' ').trim();
+          if (slug.length >= 5 && slug.length <= 80) role = clean(slug.replace(/\b\w/g, c => c.toUpperCase()));
+        } catch {}
+      }
+      for (const pattern of [
+        /(?:job title|position title|role|position)\s*[:—-]\s*([^\n|]{3,90})/i,
+        /(?:we(?:'re| are) hiring|hiring for|looking for|seeking)\s+(?:an?\s+)?([^.!\n]{3,85})/i,
+      ]) { const m = raw.match(pattern); if (m) { role = clean(m[1].replace(/\bP\s*[-#:]?\s*\d{5,10}\b/ig, '')); break; } }
+      for (const pattern of [
+        /(?:company|employer|hiring organization|organization)\s*[:—-]\s*([^\n|]{2,70})/i,
+        /(?:about|join)\s+([A-Z][A-Za-z0-9&.' -]{1,55})(?:\s+(?:is|are|we|our|as)|[,\.\n|]|$)/,
+      ]) { const m = raw.match(pattern); if (m) { company = clean(m[1]); break; } }
+      for (const line of lines.slice(0, 20)) {
+        const pair = line.match(/^(.{3,75}?)\s+(?:at|@)\s+([A-Z][A-Za-z0-9&.' -]{1,55})$/);
+        if (pair) { role = clean(pair[1]); company = clean(pair[2]); break; }
+        const split = line.match(/^([^|]{3,75})\s*[|·]\s*([^|]{2,55})$/);
+        if (split) { role = clean(split[1]); company = clean(split[2]); break; }
+      }
+      if (!role) {
+        const first = lines.find(x => x.length > 4 && x.length < 90 && !/^https?:\/\//i.test(x) && !/^(job description|about the job|responsibilities|requirements)$/i.test(x));
+        if (first) role = clean(first.replace(/\bP\s*[-#:]?\s*\d{5,10}\b/ig, ''));
+      }
+      return { company, role, jobId };
+    }
+
+    function parseContactTargets(raw) {
+      const normalized = (raw || '').replace(/\s*@\s*/g, '@').replace(/\s*\.\s*/g, '.');
+      const lines = normalized.split(/\r?\n/).map(line => line.trim()).filter(Boolean);
+      const out = [];
+      const seen = new Set();
+      const roleLine = /\b(?:Founder|Co-Founder|CEO|CTO|CFO|COO|CHRO|Chief [A-Za-z &]+|Head of [A-Za-z &]+|VP|Vice President|Director|Recruiter|Talent Partner|Hiring Manager|HR Manager|Manager|Specialist|Engineer|Operations|Logistics|Business|People Partner)\b/i;
+      const nameLine = /^\[([A-Z][A-Za-z'’.-]+(?:\s+[A-Z][A-Za-z'’.-]+){0,2})\]\(https?:\/\/app\.apollo\.io\/\#/i;
+      for (let i = 0; i < lines.length; i++) {
+        const emails = lines[i].match(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/ig) || [];
+        for (const emailRaw of emails) {
+          const email = emailRaw.toLowerCase();
+          if (seen.has(email)) continue;
+          seen.add(email);
+          let contactTitle = '';
+          for (let j = i; j >= Math.max(0, i - 14); j--) {
+            const candidate = lines[j].replace(/^[-•*]+\s*/, '').replace(/\s+/g, ' ');
+            if (/^(?:Founder\s*(?:&|and)\s*CEO|Co-Founder|Founder|CEO|CTO|CFO|COO|CHRO)$/i.test(candidate) || (/^(?:Head of|Chief |Vice President|VP |Director|Recruiter|Talent Partner|Hiring Manager|HR Manager|Manager|Operations and|Operations |Logistics|Business)/i.test(candidate) && candidate.length < 90)) {
+              contactTitle = candidate;
+              break;
+            }
+          }
+          let contactName = '';
+          for (let j = i; j >= Math.max(0, i - 12); j--) {
+            const match = lines[j].match(nameLine);
+            if (match) { contactName = match[1].replace(/-{2,}/g, '—').trim(); break; }
+          }
+          if (!contactName) {
+            const local = email.split('@')[0].replace(/[._-]+/g, ' ').replace(/\d+/g, '').trim();
+            contactName = local.replace(/\b\w/g, c => c.toUpperCase());
+          }
+          out.push({ email, contactName, contactTitle });
+        }
+      }
+      return out;
+    }
+
+    async function cloudflareSearch(query, token, accountId) {
+      if (!accountId) throw new Error('Cloudflare Account ID is required for web lookup.');
+      const response = await providerFetch(`https://api.cloudflare.com/client/v4/accounts/${encodeURIComponent(accountId)}/ai/websearch/`, {
+        method: 'POST', headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ query, limit: 5, options: { gateway: { id: 'default' } } }),
+      });
+      const payload = await response.json().catch(() => ({}));
+      if (!response.ok || payload.success === false) throw new Error(providerErrorMessage('cloudflare', response.status, payload?.errors?.[0]?.message || ''));
+      return payload.items || payload.result?.items || [];
+    }
+
+    async function providerJson(prompt, { provider, apiKey, cloudflareAccountId, apinexModel, task = 'text', url = '' }) {
+      if (!apiKey) throw new Error(`Add a ${provider} API key in AI API Settings.`);
+      if (provider === 'gemini') {
+        const endpoint = 'https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent';
+        const tool = task === 'research' ? { google_search: {} } : { url_context: {} };
+        const response = await providerFetch(endpoint, { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-goog-api-key': apiKey }, body: JSON.stringify({ contents: [{ parts: [{ text: prompt }] }], tools: [tool], generationConfig: { responseMimeType: 'application/json' } }) });
+        const payload = await response.json().catch(() => ({}));
+        if (!response.ok) throw new Error(providerErrorMessage('Gemini', response.status, payload?.error?.message || ''));
+        const candidate = payload?.candidates?.[0];
+        const text = candidate?.content?.parts?.map(part => part.text || '').join('') || '';
+        const json = text.match(/\{[\s\S]*\}/)?.[0];
+        if (!json) throw new Error('Gemini returned no structured data.');
+        const sources = (candidate?.groundingMetadata?.groundingChunks || []).map(chunk => chunk.web).filter(Boolean).map(web => ({ title: web.title || web.uri, url: web.uri }));
+        return { data: JSON.parse(json), sources };
+      }
+
+      if (provider === 'sarvam') {
+        const response = await providerFetch('https://api.sarvam.ai/v2/chat/completions', { method: 'POST', headers: { Authorization: `Bearer ${apiKey}`, 'api-subscription-key': apiKey, 'Content-Type': 'application/json' }, body: JSON.stringify({ model: 'sarvam-105b', messages: [{ role: 'user', content: `${prompt}\n\nReturn valid JSON only. Do not wrap it in markdown.` }], temperature: 0.2, max_tokens: 4096 }) });
+        const payload = await response.json().catch(() => ({}));
+        if (!response.ok) throw new Error(providerErrorMessage('Sarvam', response.status, payload?.error?.message || payload?.message || ''));
+        const content = payload?.choices?.[0]?.message?.content || '';
+        const json = content.match(/\{[\s\S]*\}/)?.[0];
+        if (!json) throw new Error('Sarvam returned no structured data. Try again.');
+        return { data: JSON.parse(json), sources: [] };
+      }
+
+      if (provider === 'apinex') {
+        const response = await providerFetch('https://api.apinex.bond/v1/chat/completions', { method: 'POST', headers: { Authorization: `Bearer ${apiKey}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ model: apinexModel || 'deepseek-v4-flash', messages: [{ role: 'user', content: `${prompt}\n\nReturn valid JSON only. Do not wrap it in markdown.` }], temperature: 0.2, max_tokens: 4096 }) });
+        const payload = await response.json().catch(() => ({}));
+        if (!response.ok) throw new Error(providerErrorMessage('APInex', response.status, payload?.error?.message || payload?.message || ''));
+        const content = payload?.choices?.[0]?.message?.content || '';
+        const json = content.match(/\{[\s\S]*\}/)?.[0];
+        if (!json) throw new Error('APInex returned no structured data. Try again.');
+        return { data: JSON.parse(json), sources: [] };
+      }
+
+      let endpoint, headers, body, items = [];
+      if (provider === 'cloudflare') {
+        if (task === 'job' || task === 'research') {
+          const query = task === 'job' ? `Find the public job posting ${url || prompt}. Return the exact posting page, title, company and job details.` : `Company research: ${prompt}`;
+          items = await cloudflareSearch(query, apiKey, cloudflareAccountId);
+        }
+        endpoint = `https://api.cloudflare.com/client/v4/accounts/${encodeURIComponent(cloudflareAccountId)}/ai/v1/chat/completions`;
+        headers = { Authorization: `Bearer ${apiKey}`, 'cf-aig-gateway-id': 'default' };
+        body = { model: '@cf/meta/llama-3.3-70b-instruct-fp8-fast', messages: [{ role: 'user', content: `${prompt}\n\nVerified web search results (use only these for current facts): ${JSON.stringify(items)}` }], response_format: { type: 'json_object' } };
+      } else if (provider === 'openai') {
+        headers = { Authorization: `Bearer ${apiKey}` };
+        if (task === 'job' || task === 'research') {
+          endpoint = 'https://api.openai.com/v1/responses';
+          body = { model: 'gpt-5', input: prompt, tools: [{ type: 'web_search' }] };
+        } else {
+          endpoint = 'https://api.openai.com/v1/chat/completions';
+          body = { model: 'gpt-4.1-mini', messages: [{ role: 'user', content: prompt }], response_format: { type: 'json_object' } };
+        }
+      } else if (provider === 'sarvam') {
+        endpoint = 'https://api.sarvam.ai/v2/chat/completions'; headers = { Authorization: `Bearer ${apiKey}`, 'api-subscription-key': apiKey };
+        body = { model: 'sarvam-105b', messages: [{ role: 'user', content: `${prompt}\n\nReturn valid JSON only. Do not wrap it in markdown.` }], temperature: 0.2, max_tokens: 4096 };
+      } else if (provider === 'apinex') {
+        endpoint = 'https://api.apinex.bond/v1/chat/completions'; headers = { Authorization: `Bearer ${apiKey}` };
+        body = { model: apinexModel || 'deepseek-v4-flash', messages: [{ role: 'user', content: `${prompt}\n\nReturn valid JSON only. Do not wrap it in markdown.` }], temperature: 0.2, max_tokens: 4096 };
+      } else if (provider === 'deepseek') {
+        endpoint = 'https://api.deepseek.com/chat/completions'; headers = { Authorization: `Bearer ${apiKey}` };
+        body = { model: 'deepseek-flash', messages: [{ role: 'user', content: prompt }], response_format: { type: 'json_object' }, ...(task === 'job' ? { tools: [{ type: 'deepseek_read_url' }] } : task === 'research' ? { tools: [{ type: 'deepseek_web_search' }] } : {}) };
+      } else throw new Error('Choose a supported AI provider.');
+
+      const response = await providerFetch(endpoint, { method: 'POST', headers: { ...headers, 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+      const payload = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(providerErrorMessage(provider, response.status, payload?.error?.message || payload?.errors?.[0]?.message || ''));
+      const content = payload?.choices?.[0]?.message?.content || payload?.result?.response || payload?.output_text || payload?.output?.flatMap(item => item.content || []).map(item => item.text || '').join('') || '';
+      const json = content.match(/\{[\s\S]*\}/)?.[0];
+      if (!json) throw new Error(`${provider} returned no structured data.`);
+      const annotations = payload?.choices?.[0]?.message?.annotations || payload?.output?.flatMap(item => item.content || []).flatMap(item => item.annotations || []) || [];
+      const sources = annotations.map(item => item.url_citation || item).filter(item => item?.url).map(item => ({ title: item.title || item.url, url: item.url }));
+      return { data: JSON.parse(json), sources };
+    }
+
+    async function extractJobFieldsWithAI(input, provider, apiKey, cloudflareAccountId, apinexModel) {
+      if (!apiKey || !input.trim()) return { _error: `Add a ${provider} API key in AI API Settings.` };
+      try {
+        let jobInput = input;
+        if (['sarvam', 'apinex'].includes(provider) && /^https?:\/\//i.test(input.trim())) {
+          const proxy = location.protocol === 'file:' ? 'http://127.0.0.1:4174' : '';
+          const pageResponse = await fetch(`${proxy}/api/job-page?url=${encodeURIComponent(input.trim())}`);
+          const page = await pageResponse.json().catch(() => ({}));
+          if (!pageResponse.ok) throw new Error(page?.error || `Could not read the job page (HTTP ${pageResponse.status}).`);
+          jobInput = `Job posting URL: ${input.trim()}\nPage title: ${page.title || ''}\nJob page text:\n${page.text || ''}`;
+          if ((page.text || '').length < 100) throw new Error('The job site did not expose readable posting text. Open the page, copy the job description, and paste it here.');
+        }
+        const prompt = `Read this exact job posting content. Extract the verified company name, exact role title, requisition ID, and detailed concise job description. Do not infer a title from URL segments. Never combine company or ID into role. If the page does not contain a fact, return an empty string for that field. Return only JSON with keys company, role, jobId, description. Input: ${jobInput}`;
+        const result = await providerJson(prompt, { provider, apiKey, cloudflareAccountId, apinexModel, task: 'job', url: input });
+        return { ...result.data, sources: result.sources };
+      } catch (error) { return { _error: error.message || `${provider} job lookup failed.` }; }
+    }
+
+    async function researchCompany(company, role, provider, apiKey, cloudflareAccountId, apinexModel) {
+      if (provider === 'sarvam') return { _error: 'Sarvam can summarize company information you paste, but it does not provide live web search here.' };
+      if (provider === 'apinex') return { _error: 'APInex can analyze the job posting and create application drafts. Live company web research is not enabled for this provider.' };
+      if (!apiKey || !company) return null;
+      const cacheKey = `reachpilot_company_brief_${provider}_${company.trim().toLowerCase()}`;
+      try { const cached = localStorage.getItem(cacheKey); if (cached) return JSON.parse(cached); } catch {}
+      const prompt = `Research company "${company}" for an interview for "${role || 'a role'}" using current web search. Return JSON fields overview, companyType, founded, founders, headquarters, productsServices, marketsCustomers, businessModel, employeeCount, totalFunding, latestFunding, valuation, recentNews, interviewPoints (3 strings). Only state facts supported by the search results; use "Not publicly verified" otherwise. Do not confuse similarly named companies.`;
+      try {
+        const result = await providerJson(prompt, { provider, apiKey, cloudflareAccountId, apinexModel, task: 'research' });
+        const profile = { ...result.data, sources: result.sources, researchedAt: new Date().toISOString() };
+        try { localStorage.setItem(cacheKey, JSON.stringify(profile)); } catch {}
+        return profile;
+      } catch (error) { return { _error: error.message || `${provider} company research failed.` }; }
+    }
+
+    function App() {
+      const [activeEmail, setActiveEmail] = useState('');
+      const [authSession, setAuthSession] = useState(null);
+      const [authReady, setAuthReady] = useState(false);
+      const [authError, setAuthError] = useState('');
+      const [gmailAccessToken, setGmailAccessToken] = useState('');
+      const [gmailConnectionStatus, setGmailConnectionStatus] = useState('Checking Gmail access…');
+      const [workspaceLoading, setWorkspaceLoading] = useState(false);
+      const [sendingContactId, setSendingContactId] = useState('');
+      const [savedAccounts, setSavedAccounts] = useState(() => loadAccounts());
+      const [geminiApiKey, setGeminiApiKey] = useState(() => localStorage.getItem(GEMINI_KEY_STORAGE) || '');
+      const [activeProvider, setActiveProvider] = useState(() => { const saved = localStorage.getItem('reachpilot_active_provider') || 'gemini'; return saved === 'local' ? 'gemini' : saved; });
+      const [providerKeys, setProviderKeys] = useState(() => { try { return { gemini: localStorage.getItem(GEMINI_KEY_STORAGE) || '', ...JSON.parse(localStorage.getItem('reachpilot_provider_keys') || '{}') }; } catch { return { gemini: localStorage.getItem(GEMINI_KEY_STORAGE) || '' }; } });
+      const [cloudflareAccountId, setCloudflareAccountId] = useState(() => localStorage.getItem('reachpilot_cloudflare_account_id') || '');
+      const [apinexModel, setApinexModel] = useState(() => localStorage.getItem('reachpilot_apinex_model') || 'deepseek-v4-flash');
+      const [apinexModels, setApinexModels] = useState([]);
+      const [apinexModelsLoading, setApinexModelsLoading] = useState(false);
+      const [apinexModelsError, setApinexModelsError] = useState('');
+      const [showSettings, setShowSettings] = useState(false);
+      const [darkMode, setDarkMode] = useState(() => localStorage.getItem('reachpilot_dark_mode') === 'true');
+      const [jobParseVersion, setJobParseVersion] = useState(0);
+      const [detectedJobId, setDetectedJobId] = useState('');
+
+      const saveGoogleRefreshToken = async (session) => {
+        if (!session?.provider_refresh_token || !session?.user?.id || !supabaseClient) return;
+        try {
+          const { data, error } = await supabaseClient.functions.invoke('reachpilot-gmail', {
+            body: { action: 'connect', providerRefreshToken: session.provider_refresh_token },
+          });
+          if (error || data?.error) throw new Error(data?.error || error.message);
+          setGmailConnectionStatus('Gmail connected');
+        } catch (error) {
+          setGmailConnectionStatus('Reconnect Gmail');
+          setAuthError(error.message || 'Gmail could not be connected to the scheduled sender.');
+        }
+      };
+
+      const loadApinexModels = async () => {
+        const key = (providerKeys.apinex || '').trim();
+        if (!key) { setApinexModelsError('Paste your APInex key above first.'); return; }
+        setApinexModelsLoading(true);
+        setApinexModelsError('');
+        try {
+          const response = await providerFetch('https://api.apinex.bond/v1/models', { method: 'GET', headers: { Authorization: `Bearer ${key}` } });
+          const payload = await response.json().catch(() => ({}));
+          if (!response.ok) throw new Error(payload?.error?.message || payload?.message || `Model list failed (HTTP ${response.status}).`);
+          const models = (Array.isArray(payload?.data) ? payload.data : Array.isArray(payload?.models) ? payload.models : Array.isArray(payload?.result?.data) ? payload.result.data : []).map(item => typeof item === 'string' ? item : item?.id || item?.name).filter(Boolean);
+          if (!models.length) throw new Error('APInex returned no model IDs for this key. Check the key and the model catalog in your APInex account.');
+          setApinexModels(models);
+          if (!models.includes(apinexModel)) setApinexModel(models[0]);
+        } catch (error) {
+          setApinexModelsError(error.message || 'Could not load APInex models.');
+        } finally {
+          setApinexModelsLoading(false);
+        }
+      };
+
+      const [applications, setApplications] = useState([]);
+      const [contacts, setContacts] = useState([]);
+      const [deletedApps, setDeletedApps] = useState([]);
+      const [deletedContacts, setDeletedContacts] = useState([]);
+      const [showTrash, setShowTrash] = useState(false);
+      const [selectedJob, setSelectedJob] = useState(null);
+      const [companyResearchLoading, setCompanyResearchLoading] = useState(false);
+      const [detectedJobDescription, setDetectedJobDescription] = useState('');
+      const [jobLookupStatus, setJobLookupStatus] = useState('idle');
+      const [resolvedJobPage, setResolvedJobPage] = useState({ input: '', data: null });
+
+      const [jdText, setJdText] = useState('');
+      const [companyOverride, setCompanyOverride] = useState('');
+      const [roleOverride, setRoleOverride] = useState('');
+      const [targetEmailsInput, setTargetEmailsInput] = useState('');
+      const parsedContactTargets = useMemo(() => parseContactTargets(targetEmailsInput), [targetEmailsInput]);
+      const [isGenerating, setIsGenerating] = useState(false);
+
+      const [activeTab, setActiveTab] = useState('dashboard');
+      const [companyFilter, setCompanyFilter] = useState('');
+      const [previewApp, setPreviewApp] = useState(null);
+      const [toast, setToast] = useState(null);
+      const [nowMs, setNowMs] = useState(Date.now());
+
+      useEffect(() => {
+        document.documentElement.classList.toggle('reachpilot-dark', darkMode);
+        localStorage.setItem('reachpilot_dark_mode', String(darkMode));
+      }, [darkMode]);
+
+      useEffect(() => {
+        if (!supabaseClient) {
+          setAuthError('ReachPilot could not load its sign-in service. Refresh the page and try again.');
+          setAuthReady(true);
+          return;
+        }
+        let mounted = true;
+        supabaseClient.auth.getSession().then(({ data, error }) => {
+          if (!mounted) return;
+          if (error) setAuthError(error.message);
+          const session = data?.session || null;
+          setAuthSession(session);
+          setActiveEmail(session?.user?.email || '');
+          window.reachpilotUserId = session?.user?.id || null;
+          if (session?.provider_token) setGmailAccessToken(session.provider_token);
+          if (session?.provider_refresh_token) void saveGoogleRefreshToken(session);
+          else if (session) setGmailConnectionStatus('Reconnect Gmail for scheduled follow-ups');
+          setAuthReady(true);
+        });
+        const { data: listener } = supabaseClient.auth.onAuthStateChange((_event, session) => {
+          if (!mounted) return;
+          setAuthError('');
+          setAuthSession(session || null);
+          setActiveEmail(session?.user?.email || '');
+          window.reachpilotUserId = session?.user?.id || null;
+          if (session?.provider_token) setGmailAccessToken(session.provider_token);
+          else if (!session) setGmailAccessToken('');
+          if (session?.provider_refresh_token) void saveGoogleRefreshToken(session);
+          else if (!session) setGmailConnectionStatus('Gmail disconnected');
+          else setGmailConnectionStatus('Reconnect Gmail for scheduled follow-ups');
+          if (session?.user?.email) setSavedAccounts(addAccount(session.user.email));
+        });
+        return () => { mounted = false; listener?.subscription?.unsubscribe(); };
+      }, []);
+
+      useEffect(() => {
+        const userId = authSession?.user?.id;
+        if (!userId || authSession?.provider_refresh_token || !supabaseClient) return;
+        let active = true;
+        supabaseClient.functions.invoke('reachpilot-gmail', { body: { action: 'status' } }).then(({ data, error }) => {
+          if (!active) return;
+          if (error || data?.error) {
+            setGmailConnectionStatus('Reconnect Gmail');
+            return;
+          }
+          setGmailConnectionStatus(data?.connected ? 'Gmail connected' : 'Reconnect Gmail');
+        }).catch(() => { if (active) setGmailConnectionStatus('Reconnect Gmail'); });
+        return () => { active = false; };
+      }, [authSession?.user?.id]);
+
+      useEffect(() => {
+        if (!jdText.trim() || !/^https?:\/\//i.test(jdText.trim())) return;
+        if (!providerKeys[activeProvider]) { setJobLookupStatus('error'); return; }
+        setJobLookupStatus('loading');
+        const timer = setTimeout(async () => {
+          const input = jdText.trim();
+          const ai = await extractJobFieldsWithAI(input, activeProvider, providerKeys[activeProvider] || '', cloudflareAccountId, apinexModel);
+          setResolvedJobPage({ input, data: ai });
+          if (ai.company) setCompanyOverride(ai.company);
+          if (ai.role) setRoleOverride(ai.role);
+          if (ai.jobId) setDetectedJobId(ai.jobId);
+          if (ai.description) setDetectedJobDescription(ai.description);
+          setJobLookupStatus(ai.company && ai.role ? 'ready' : 'error');
+          if (ai._error) notify(ai._error, 'error');
+        }, 400);
+        return () => clearTimeout(timer);
+      }, [jdText, activeProvider, providerKeys, cloudflareAccountId, apinexModel]);
+
+      useEffect(() => {
+        const t = setInterval(() => setNowMs(Date.now()), 1000);
+        return () => clearInterval(t);
+      }, []);
+
+      useEffect(() => {
+        const userId = authSession?.user?.id;
+        if (!activeEmail || !userId || !supabaseClient) {
+          setApplications([]);
+          setContacts([]);
+          setDeletedApps([]);
+          setDeletedContacts([]);
+          return;
+        }
+        let cancelled = false;
+        setWorkspaceLoading(true);
+        supabaseClient.from('reachpilot_collections').select('collection,payload').eq('user_id', userId).then(({ data, error }) => {
+          if (cancelled) return;
+          if (error) {
+            setAuthError(`Cloud workspace could not load: ${error.message}`);
+            setWorkspaceLoading(false);
+            return;
+          }
+          const remote = new Map((data || []).map(row => [row.collection, row.payload]));
+          const collectionNames = ['applications', 'contacts', 'deleted_applications', 'deleted_contacts'];
+          const loaded = {};
+          for (const name of collectionNames) {
+            if (remote.has(name)) loaded[name] = Array.isArray(remote.get(name)) ? remote.get(name) : [];
+            else {
+              loaded[name] = loadList(activeEmail, name);
+              if (loaded[name].length) saveList(activeEmail, name, loaded[name]);
+            }
+          }
+          const migratedContacts = loaded.contacts.map(contact => {
+            if (contact.status !== 'Sent' || contact.followUpStatus !== 'Pending' || !contact.sentAt) return contact;
+            const oldDueAt = contact.followUpDueAt ? new Date(contact.followUpDueAt).getTime() : NaN;
+            const sentAt = new Date(contact.sentAt).getTime();
+            if (!Number.isFinite(sentAt) || (Number.isFinite(oldDueAt) && oldDueAt - sentAt >= 60 * 60 * 1000)) return contact;
+            return { ...contact, followUpDueAt: new Date(sentAt + FOLLOW_UP_DELAY_MS).toISOString() };
+          });
+          setApplications(loaded.applications);
+          setContacts(migratedContacts);
+          setDeletedApps(loaded.deleted_applications);
+          setDeletedContacts(loaded.deleted_contacts);
+          if (migratedContacts.some((contact, index) => contact.followUpDueAt !== loaded.contacts[index]?.followUpDueAt)) saveList(activeEmail, 'contacts', migratedContacts);
+          const cloudSettings = remote.get('provider_settings');
+          if (cloudSettings && typeof cloudSettings === 'object') {
+            if (cloudSettings.activeProvider) setActiveProvider(cloudSettings.activeProvider);
+            if (cloudSettings.providerKeys && typeof cloudSettings.providerKeys === 'object') {
+              setProviderKeys(cloudSettings.providerKeys);
+              setGeminiApiKey(cloudSettings.providerKeys.gemini || '');
+            }
+            setCloudflareAccountId(cloudSettings.cloudflareAccountId || '');
+            setApinexModel(cloudSettings.apinexModel || 'deepseek-v4-flash');
+          } else {
+            let legacyKeys = {};
+            try { legacyKeys = JSON.parse(localStorage.getItem('reachpilot_provider_keys') || '{}'); } catch {}
+            if (localStorage.getItem(GEMINI_KEY_STORAGE) && !legacyKeys.gemini) legacyKeys.gemini = localStorage.getItem(GEMINI_KEY_STORAGE);
+            const legacySettings = {
+              activeProvider: localStorage.getItem('reachpilot_active_provider') || 'gemini',
+              providerKeys: legacyKeys,
+              cloudflareAccountId: localStorage.getItem('reachpilot_cloudflare_account_id') || '',
+              apinexModel: localStorage.getItem('reachpilot_apinex_model') || 'deepseek-v4-flash',
+            };
+            setActiveProvider(legacySettings.activeProvider);
+            setProviderKeys(legacySettings.providerKeys);
+            setGeminiApiKey(legacySettings.providerKeys.gemini || '');
+            setCloudflareAccountId(legacySettings.cloudflareAccountId);
+            setApinexModel(legacySettings.apinexModel);
+            if (Object.values(legacySettings.providerKeys).some(Boolean)) saveList(activeEmail, 'provider_settings', legacySettings);
+          }
+          setWorkspaceLoading(false);
+        });
+        return () => { cancelled = true; };
+      }, [activeEmail, authSession?.user?.id]);
+
+      useEffect(() => {
+        if (!selectedJob || selectedJob.companyProfile || !providerKeys[activeProvider]) return;
+        let cancelled = false;
+        setCompanyResearchLoading(true);
+        researchCompany(selectedJob.company, selectedJob.role, activeProvider, providerKeys[activeProvider] || '', cloudflareAccountId, apinexModel).then(profile => {
+          if (cancelled || !profile) return;
+          if (profile._error) { notify(profile._error, 'error'); return; }
+          const updated = { ...selectedJob, companyProfile: profile };
+          setSelectedJob(updated);
+          const nextApps = applications.map(app => app.id === updated.id ? updated : app);
+          setApplications(nextApps);
+          saveList(activeEmail, 'applications', nextApps);
+        }).finally(() => { if (!cancelled) setCompanyResearchLoading(false); });
+        return () => { cancelled = true; };
+      }, [selectedJob?.id, activeProvider, providerKeys, cloudflareAccountId, apinexModel]);
+
+      const notify = (msg, type = 'success') => {
+        setToast({ msg, type });
+        setTimeout(() => setToast(null), 3500);
+      };
+
+      const signIn = async () => {
+        setAuthError('');
+        // OAuth's PKCE verifier is stored by origin. Starting on localhost and
+        // returning to the hosted app makes Google/Supabase reject the state.
+        // Move local users to production first, then start OAuth there.
+        if (['localhost', '127.0.0.1'].includes(window.location.hostname)) {
+          window.location.replace(`${PRODUCTION_APP_URL}?reachpilot_start_google_signin=1`);
+          return;
+        }
+        if (!supabaseClient) return setAuthError('Sign-in service did not load. Refresh and try again.');
+        const { error } = await supabaseClient.auth.signInWithOAuth({
+          provider: 'google',
+          options: {
+            scopes: 'email profile https://www.googleapis.com/auth/gmail.send',
+            queryParams: { access_type: 'offline', prompt: 'consent', include_granted_scopes: 'true' },
+            redirectTo: window.location.origin + window.location.pathname,
+          },
+        });
+        if (error) setAuthError(`Google sign-in failed: ${error.message}`);
+      };
+
+      useEffect(() => {
+        const url = new URL(window.location.href);
+        if (url.searchParams.get('reachpilot_start_google_signin') !== '1') return;
+        url.searchParams.delete('reachpilot_start_google_signin');
+        window.history.replaceState({}, '', `${url.pathname}${url.search}${url.hash}`);
+        void signIn();
+      }, []);
+
+      const signOut = async () => {
+        await supabaseClient?.auth.signOut();
+        window.reachpilotUserId = null;
+        setCompanyFilter('');
+      };
+
+      const saveApiSettings = () => {
+        localStorage.setItem('reachpilot_active_provider', activeProvider);
+        localStorage.setItem('reachpilot_provider_keys', JSON.stringify(providerKeys));
+        localStorage.setItem('reachpilot_cloudflare_account_id', cloudflareAccountId.trim());
+        localStorage.setItem('reachpilot_apinex_model', apinexModel.trim() || 'deepseek-v4-flash');
+        if (providerKeys.gemini) localStorage.setItem(GEMINI_KEY_STORAGE, providerKeys.gemini); else localStorage.removeItem(GEMINI_KEY_STORAGE);
+        saveList(activeEmail, 'provider_settings', { activeProvider, providerKeys, cloudflareAccountId: cloudflareAccountId.trim(), apinexModel: apinexModel.trim() || 'deepseek-v4-flash' });
+        setGeminiApiKey(providerKeys.gemini || '');
+        setShowSettings(false);
+        notify(`${activeProvider[0].toUpperCase()}${activeProvider.slice(1)} selected for all AI features.`);
+      };
+
+      const handleGenerate = async (e) => {
+        e.preventDefault();
+        const contactTargets = parseContactTargets(targetEmailsInput);
+        const emails = contactTargets.map((target) => target.email);
+        if (!jdText.trim()) return notify('Paste a job description or public job link first.', 'error');
+        if (emails.length === 0) return notify('Enter a target email address.', 'error');
+        if (/^https?:\/\//i.test(jdText.trim()) && jobLookupStatus === 'loading') return notify('Please wait while ReachPilot reads the job page and fills the company and role.', 'error');
+        if (/^https?:\/\//i.test(jdText.trim()) && (!companyOverride.trim() || !roleOverride.trim())) return notify('Company and role are not ready yet. Wait for the page lookup or enter them manually.', 'error');
+
+        setIsGenerating(true);
+        try {
+          const jobPage = resolvedJobPage.input === jdText.trim() ? (resolvedJobPage.data || {}) : {};
+          const gen = await generateAssets({
+            jdText: jobPage.description || detectedJobDescription || jdText.trim(),
+            companyOverride: jobPage.company || companyOverride.trim(),
+            roleOverride: jobPage.role || roleOverride.trim(),
+            provider: activeProvider,
+            apiKey: providerKeys[activeProvider] || '',
+            cloudflareAccountId,
+            apinexModel,
+          });
+
+          const nowIso = new Date().toISOString();
+          const appId = `app_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
+
+          const newApp = {
+            id: appId,
+            company: gen.company,
+            role: gen.role,
+            jobId: jobPage.jobId || detectedJobId || guessJobFields(jdText).jobId,
+            jobDescription: jobPage.description || detectedJobDescription || jdText.trim(),
+            locationComp: gen.locationComp || 'Not specified',
+            status: 'Not Applied',
+            targetEmails: emails,
+            emailSubject: gen.emailSubject,
+            emailBody: gen.emailBody,
+            resume: gen.resume,
+            createdAt: nowIso,
+          };
+
+          const newContacts = contactTargets.map((target, i) => ({
+            id: `cnt_${Date.now()}_${i}_${Math.random().toString(36).slice(2, 5)}`,
+            applicationId: appId,
+            company: gen.company,
+            role: gen.role,
+            email: target.email,
+            contactName: target.contactName,
+            contactTitle: target.contactTitle,
+            status: 'Drafted',
+            emailSubject: gen.emailSubject,
+            emailBody: gen.emailBody,
+            sentAt: '',
+            followUpDueAt: '',
+            followUpStatus: 'Pending',
+            createdAt: nowIso,
+          }));
+
+          const nextApps = [newApp, ...applications];
+          const nextContacts = [...newContacts, ...contacts];
+          setApplications(nextApps);
+          setContacts(nextContacts);
+          saveList(activeEmail, 'applications', nextApps);
+          saveList(activeEmail, 'contacts', nextContacts);
+
+          setJdText('');
+          setCompanyOverride('');
+          setRoleOverride('');
+          setTargetEmailsInput('');
+          await new Promise((resolve) => setTimeout(resolve, 1000));
+          setActiveTab('applications');
+          setCompanyFilter('');
+          window.scrollTo({ top: 0, behavior: 'smooth' });
+          notify(`Application for ${gen.company} is ready.`);
+        } catch (error) {
+          notify(error.message || 'AI request failed. Check provider settings and quota.', 'error');
+        } finally {
+          setIsGenerating(false);
+        }
+      };
+
+      const markSent = (contact, scheduleFollowUp = true) => {
+        const sent = new Date();
+        const due = new Date(sent.getTime() + FOLLOW_UP_DELAY_MS);
+        const nextContacts = contacts.map((c) =>
+          c.id === contact.id
+            ? {
+                ...c,
+                status: 'Sent',
+                sentAt: sent.toISOString(),
+                followUpDueAt: due.toISOString(),
+                followUpStatus: 'Pending',
+              }
+            : c
+        );
+        setContacts(nextContacts);
+        saveList(activeEmail, 'contacts', nextContacts);
+        if (scheduleFollowUp) {
+          const draft = buildFollowUpDraft(contact);
+          supabaseClient.functions.invoke('reachpilot-gmail', { body: {
+            action: 'schedule_follow_up', contactId: contact.id, applicationId: contact.applicationId,
+            to: contact.email, subject: draft.subject, body: draft.body, sentAt: sent.toISOString(),
+          }}).then(({ data, error }) => {
+            if (error || data?.error) notify(`Email status was saved, but its automatic follow-up could not be scheduled: ${data?.error || error.message}`, 'error');
+          });
+        }
+        notify(`Marked ${contact.email} as Sent. Follow-up due in 40 hours.`);
+      };
+
+      const sendContactEmail = async (contact, isFollowUp = false) => {
+        setSendingContactId(contact.id);
+        try {
+          const draft = isFollowUp ? buildFollowUpDraft(contact) : { subject: contact.emailSubject, body: contact.emailBody };
+          const { data, error } = await supabaseClient.functions.invoke('reachpilot-gmail', {
+            body: {
+              action: isFollowUp ? 'send_follow_up' : 'send_initial',
+              providerAccessToken: gmailAccessToken,
+              contactId: contact.id,
+              applicationId: contact.applicationId,
+              to: contact.email,
+              subject: draft.subject,
+              body: draft.body,
+              ...(isFollowUp ? {} : { followUp: buildFollowUpDraft(contact) }),
+            },
+          });
+          if (error || data?.error) throw new Error(data?.error || error.message);
+          if (isFollowUp) {
+            const next = contacts.map(c => c.id === contact.id ? { ...c, followUpStatus: 'Follow-Up Sent', followUpSentAt: new Date().toISOString() } : c);
+            setContacts(next);
+            saveList(activeEmail, 'contacts', next);
+            notify(`Follow-up sent to ${contact.email}.`);
+          } else {
+            markSent(contact, false);
+            notify(data?.followUpScheduled === false ? `Email sent to ${contact.email}; follow-up scheduling needs attention.` : `Email sent to ${contact.email}; status updated and the 40-hour follow-up timer started.`);
+          }
+        } catch (error) {
+          notify(error.message || 'Gmail could not send this message.', 'error');
+        } finally {
+          setSendingContactId('');
+        }
+      };
+
+      const updateAppStatus = (id, status) => {
+        const next = applications.map((a) => (a.id === id ? { ...a, status } : a));
+        setApplications(next);
+        saveList(activeEmail, 'applications', next);
+      };
+
+      const updateContactStatus = (contact, status) => {
+        if (status === 'Sent' && !contact.sentAt) {
+          markSent(contact);
+          return;
+        }
+        const updates = { status };
+        if (status === 'Sent' && !contact.sentAt) {
+          const sent = new Date();
+          updates.sentAt = sent.toISOString();
+          updates.followUpDueAt = new Date(sent.getTime() + FOLLOW_UP_DELAY_MS).toISOString();
+        }
+        if (status === 'Replied') updates.followUpStatus = 'Replied';
+        const next = contacts.map((c) => (c.id === contact.id ? { ...c, ...updates } : c));
+        setContacts(next);
+        saveList(activeEmail, 'contacts', next);
+      };
+
+      const updateFollowUp = (id, followUpStatus) => {
+        const next = contacts.map((c) => (c.id === id ? { ...c, followUpStatus } : c));
+        setContacts(next);
+        saveList(activeEmail, 'contacts', next);
+      };
+
+      const deleteApp = (app) => {
+        const nextApps = applications.filter((a) => a.id !== app.id);
+        const movedContacts = contacts.filter((c) => c.applicationId === app.id);
+        const nextContacts = contacts.filter((c) => c.applicationId !== app.id);
+        const nextDeletedApps = [app, ...deletedApps];
+        const nextDeletedContacts = [...movedContacts, ...deletedContacts];
+        setApplications(nextApps); setContacts(nextContacts);
+        setDeletedApps(nextDeletedApps); setDeletedContacts(nextDeletedContacts);
+        saveList(activeEmail, 'applications', nextApps); saveList(activeEmail, 'contacts', nextContacts);
+        saveList(activeEmail, 'deleted_applications', nextDeletedApps); saveList(activeEmail, 'deleted_contacts', nextDeletedContacts);
+        notify(`${app.company} moved to recycle bin.`);
+      };
+
+      const restoreApp = (app) => {
+        const nextDeletedApps = deletedApps.filter((a) => a.id !== app.id);
+        const restoreContacts = deletedContacts.filter((c) => c.applicationId === app.id);
+        const nextDeletedContacts = deletedContacts.filter((c) => c.applicationId !== app.id);
+        const nextApps = [app, ...applications]; const nextContacts = [...restoreContacts, ...contacts];
+        setApplications(nextApps); setContacts(nextContacts); setDeletedApps(nextDeletedApps); setDeletedContacts(nextDeletedContacts);
+        saveList(activeEmail, 'applications', nextApps); saveList(activeEmail, 'contacts', nextContacts);
+        saveList(activeEmail, 'deleted_applications', nextDeletedApps); saveList(activeEmail, 'deleted_contacts', nextDeletedContacts);
+        notify(`${app.company} restored.`);
+      };
+
+      const permanentlyDeleteApp = (app) => {
+        const nextDeletedApps = deletedApps.filter((a) => a.id !== app.id);
+        const nextDeletedContacts = deletedContacts.filter((c) => c.applicationId !== app.id);
+        setDeletedApps(nextDeletedApps); setDeletedContacts(nextDeletedContacts);
+        saveList(activeEmail, 'deleted_applications', nextDeletedApps); saveList(activeEmail, 'deleted_contacts', nextDeletedContacts);
+      };
+
+      const emptyTrash = () => {
+        if (!deletedApps.length) return;
+        if (!window.confirm('Permanently delete all items in the recycle bin?')) return;
+        setDeletedApps([]); setDeletedContacts([]);
+        saveList(activeEmail, 'deleted_applications', []); saveList(activeEmail, 'deleted_contacts', []);
+        notify('Recycle bin emptied.');
+      };
+
+      const deleteContact = (id) => {
+        const next = contacts.filter((c) => c.id !== id);
+        setContacts(next);
+        saveList(activeEmail, 'contacts', next);
+      };
+
+      const kpis = useMemo(() => {
+        const total = applications.length;
+        const sent = applications.filter((a) => ['Applied', 'Interviewing', 'Offer'].includes(a.status)).length;
+        const drafted = applications.filter((a) => a.status === 'Not Applied').length;
+        const rate = total === 0 ? 0 : Math.round((sent / total) * 100);
+        return { total, sent, drafted, rate };
+      }, [applications]);
+
+      const visibleContacts = companyFilter
+        ? contacts.filter((c) => c.company === companyFilter)
+        : contacts;
+      const gmailReady = Boolean(gmailAccessToken || gmailConnectionStatus === 'Gmail connected');
+
+      // LOGIN SCREEN
+      if (!activeEmail) {
+        return (
+          <div className="min-h-screen flex items-center justify-center p-4 bg-slate-50">
+            <div className="w-full max-w-md bg-white border border-slate-200 rounded-2xl shadow-sm p-6 sm:p-8">
+              <div className="w-12 h-12 rounded-xl bg-slate-900 text-white flex items-center justify-center mb-5">
+                <BriefcaseIcon className="w-6 h-6" />
+              </div>
+              <h1 className="text-2xl font-bold text-slate-900">ReachPilot</h1>
+              <p className="text-sm text-slate-600 mt-1.5">
+                Sign in with Google to keep your applications and contacts synced across your devices.
+              </p>
+              {!authReady ? <div className="mt-6 rounded-xl bg-slate-50 p-4 text-sm text-slate-600">Checking your sign-in…</div> : <button
+                onClick={signIn}
+                className="mt-6 w-full flex items-center justify-center gap-2 px-4 py-3 bg-slate-900 hover:bg-slate-800 text-white text-sm font-semibold rounded-xl cursor-pointer"
+              >
+                <MailIcon className="w-4 h-4" />
+                Continue with Google
+              </button>}
+              {authError && <p className="mt-4 rounded-xl border border-rose-200 bg-rose-50 p-3 text-xs leading-5 text-rose-800">{authError}</p>}
+              <p className="mt-4 text-[11px] leading-5 text-slate-500">Google will ask you to approve ReachPilot’s Gmail send permission. You can review that screen before continuing.</p>
+            </div>
+          </div>
+        );
+      }
+
+      // DASHBOARD
+      return (
+        <div className="min-h-screen bg-slate-50 pb-12">
+          {toast && (
+            <div
+              className={`fixed bottom-4 right-4 z-50 px-4 py-3 rounded-xl shadow-lg text-xs sm:text-sm font-medium print:hidden ${
+                toast.type === 'error' ? 'bg-rose-600 text-white' : 'bg-slate-900 text-white'
+              }`}
+            >
+              {toast.msg}
+            </div>
+          )}
+
+          {isGenerating && <div className="fixed inset-0 z-[60] flex items-center justify-center bg-slate-950/35 backdrop-blur-[2px] p-5 print:hidden">
+            <div className="w-full max-w-sm rounded-3xl bg-white p-8 text-center shadow-2xl">
+              <div className="mx-auto mb-5 flex h-14 w-14 items-center justify-center rounded-2xl bg-slate-900 text-white"><span className="h-6 w-6 animate-spin rounded-full border-[3px] border-white/30 border-t-white" /></div>
+              <h2 className="text-lg font-bold text-slate-900">Preparing your application</h2>
+              <p className="mt-2 text-sm leading-6 text-slate-500">Putting the role, contact details, and outreach drafts together. Your application will open in a moment.</p>
+              <div className="mt-5 h-1.5 overflow-hidden rounded-full bg-slate-100"><div className="h-full w-2/3 animate-pulse rounded-full bg-slate-900" /></div>
+            </div>
+          </div>}
+
+          {/* Top Bar */}
+          <header className="sticky top-0 z-30 bg-white border-b border-slate-200 print:hidden">
+            <div className="max-w-7xl mx-auto px-4 h-14 sm:h-16 flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2.5 min-w-0">
+                <div className="w-8 h-8 rounded-lg bg-slate-900 text-white flex items-center justify-center shrink-0">
+                  <BriefcaseIcon className="w-4 h-4" />
+                </div>
+                <div className="truncate">
+                  <h1 className="text-sm sm:text-base font-bold truncate">ReachPilot</h1>
+                  <p className="text-[11px] text-slate-500 truncate">{activeEmail}</p>
+                </div>
+              </div>
+
+              <div className="flex items-center gap-2 shrink-0">
+                <span className="hidden sm:inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2 py-1 text-[10px] font-semibold text-emerald-700"><span className="h-1.5 w-1.5 rounded-full bg-emerald-500" /> Cloud synced</span>
+                <button onClick={() => setDarkMode(v => !v)} className="p-2 text-slate-600 hover:bg-slate-100 rounded-lg cursor-pointer" title={darkMode ? 'Use light mode' : 'Use dark mode'} aria-label="Toggle dark mode">{darkMode ? '☀️' : '🌙'}</button>
+                {!gmailReady && <button onClick={signIn} className="rounded-lg border border-sky-200 bg-sky-50 px-2.5 py-1.5 text-[11px] font-semibold text-sky-800">Connect Gmail</button>}
+                <button
+                  onClick={() => setShowSettings(true)}
+                  className="p-2 text-slate-600 hover:bg-slate-100 rounded-lg cursor-pointer"
+                  title="AI API Settings"
+                >
+                  <SettingsIcon className="w-4 h-4" />
+                  <span className="ml-1 text-xs font-semibold">API</span>
+                </button>
+                <button
+                  onClick={signOut}
+                  className="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium text-slate-700 bg-white hover:bg-slate-100 border border-slate-200 rounded-lg cursor-pointer"
+                >
+                  <LogOutIcon className="w-3.5 h-3.5" />
+                  <span className="hidden sm:inline">Switch Gmail</span>
+                </button>
+              </div>
+            </div>
+          </header>
+
+          <nav className="sticky top-14 sm:top-16 z-20 bg-white/95 backdrop-blur border-b border-slate-200 print:hidden">
+            <div className="max-w-7xl mx-auto px-4 flex items-center gap-2 py-2">
+              {[['dashboard', 'Dashboard', BriefcaseIcon], ['new', 'New application', PlusIcon], ['applications', 'Applications', BriefcaseIcon], ['contacts', 'Contacts', UsersIcon]].map(([key, label, NavIcon]) => (
+                <button key={key} onClick={() => { setActiveTab(key); setCompanyFilter(''); window.scrollTo({ top: 0, behavior: 'smooth' }); }} className={`inline-flex items-center gap-2 px-3.5 py-2.5 rounded-xl text-sm font-semibold transition ${activeTab === key ? 'bg-slate-900 text-white shadow-sm' : 'text-slate-600 hover:bg-slate-100'}`}>
+                  <NavIcon className="w-4 h-4" />{label}
+                </button>
+              ))}
+            </div>
+          </nav>
+
+          <main className="max-w-7xl mx-auto px-4 py-5 space-y-5 print:hidden">
+            {authError && <div className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">{authError}</div>}
+            {workspaceLoading && <div className="rounded-xl border border-sky-100 bg-sky-50 px-4 py-3 text-sm text-sky-900">Loading your cloud workspace…</div>}
+            {/* Dashboard overview */}
+            {activeTab === 'dashboard' && <section>
+              <div className="mb-4"><h2 className="text-xl font-bold text-slate-900">Your job search at a glance</h2><p className="text-sm text-slate-500 mt-1">A clear view of your applications and outreach progress.</p></div>
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+              <div className="bg-white border border-slate-200 rounded-xl p-3.5">
+                <p className="text-xs text-slate-500">Total Applications</p>
+                <p className="text-2xl font-bold mt-0.5">{kpis.total}</p>
+              </div>
+              <div className="bg-white border border-slate-200 rounded-xl p-3.5">
+                <p className="text-xs text-slate-500">Applied / In Progress</p>
+                <p className="text-2xl font-bold text-emerald-600 mt-0.5">{kpis.sent}</p>
+              </div>
+              <div className="bg-white border border-slate-200 rounded-xl p-3.5">
+                <p className="text-xs text-slate-500">Not Applied</p>
+                <p className="text-2xl font-bold text-amber-600 mt-0.5">{kpis.drafted}</p>
+              </div>
+              <div className="bg-white border border-slate-200 rounded-xl p-3.5">
+                <p className="text-xs text-slate-500">Applied Rate</p>
+                <p className="text-2xl font-bold mt-0.5">{kpis.rate}%</p>
+              </div>
+              </div>
+            </section>}
+
+            {/* New application page */}
+            {activeTab === 'new' && <section className="bg-white border border-slate-200 rounded-2xl shadow-sm overflow-hidden">
+              <div className="px-4 sm:px-6 py-3.5 border-b border-slate-100 bg-slate-50/60 flex items-center gap-2">
+                <SparklesIcon className="w-4 h-4 text-slate-900" />
+                <h2 className="text-sm font-semibold">New Application (JD + Target Emails)</h2>
+              </div>
+              <form onSubmit={handleGenerate} className="p-4 sm:p-6 space-y-4">
+                <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
+                  <div className="lg:col-span-7 space-y-2.5">
+                    <label className="block text-xs font-semibold uppercase text-slate-600">
+                      1. Job Description
+                    </label>
+                    <textarea
+                      rows={3}
+                      value={jdText}
+                      onPaste={(e) => {
+                        const guessed = guessJobFields(e.clipboardData.getData('text'));
+                        setCompanyOverride(guessed.company);
+                        setRoleOverride(guessed.role);
+                        setDetectedJobId(guessed.jobId);
+                      }}
+                      onChange={(e) => {
+                        const value = e.target.value;
+                        setJdText(value);
+                        setJobLookupStatus(/^https?:\/\//i.test(value.trim()) ? 'loading' : 'idle');
+                        const guessed = guessJobFields(value);
+                        setCompanyOverride(guessed.company);
+                        setRoleOverride(guessed.role);
+                        setDetectedJobId(guessed.jobId);
+                      }}
+                      placeholder="Paste the job description text here. Company and role will be suggested automatically."
+                      className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm focus:outline-none focus:border-slate-500"
+                    />
+                    <div className="grid grid-cols-2 gap-2.5">
+                      <input
+                        type="text"
+                        value={companyOverride}
+                        onChange={(e) => setCompanyOverride(e.target.value)}
+                        placeholder="Company (optional)"
+                        className="w-full rounded-lg border border-slate-200 px-3 py-2 text-xs focus:outline-none focus:border-slate-500"
+                      />
+                      <input
+                        type="text"
+                        value={roleOverride}
+                        onChange={(e) => setRoleOverride(e.target.value)}
+                        placeholder="Role (optional)"
+                        className="w-full rounded-lg border border-slate-200 px-3 py-2 text-xs focus:outline-none focus:border-slate-500"
+                      />
+                      {jobLookupStatus === 'loading' && <p className="col-span-2 text-xs font-medium text-sky-700">Reading the job page… Please wait until company and role appear.</p>}
+                      {jobLookupStatus === 'error' && /^https?:\/\//i.test(jdText.trim()) && <p className="col-span-2 text-xs font-medium text-amber-700">{!providerKeys[activeProvider] ? `No ${activeProvider} key is saved. Add it in AI API Settings.` : 'The selected provider could not verify this page. Paste the job description text or enter company and role manually.'}</p>}
+                    </div>
+                  </div>
+                  <div className="lg:col-span-5 flex flex-col justify-between space-y-2.5">
+                    <div>
+                      <label className="block text-xs font-semibold uppercase text-slate-600 mb-2">
+                        2. Target Email(s)
+                      </label>
+                      <textarea
+                        rows={3}
+                        value={targetEmailsInput}
+                        onChange={(e) => setTargetEmailsInput(e.target.value)}
+                        placeholder={'founder@company.com | Kaju | CTO\nhr@company.com | Alex | Talent Partner'}
+                        className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm focus:outline-none focus:border-slate-500"
+                      />
+                      <p className="mt-1.5 text-[11px] text-slate-500">Paste copied contact details; ReachPilot keeps email addresses and nearby names/titles.</p>
+                      {targetEmailsInput.trim() && <div className="mt-3 rounded-xl border border-slate-200 bg-slate-50 p-3">
+                        <div className="flex items-center justify-between gap-3 mb-2"><p className="text-xs font-semibold text-slate-700">{parsedContactTargets.length} {parsedContactTargets.length === 1 ? 'contact' : 'contacts'} found</p>{parsedContactTargets.length === 0 && <p className="text-[11px] text-amber-700">No valid email addresses found</p>}</div>
+                        {parsedContactTargets.length > 0 && <div className="space-y-1.5">{parsedContactTargets.map((contact) => <div key={contact.email} className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5 text-xs"><span className="font-medium text-slate-800">{contact.contactName || 'Name not found'}{contact.contactTitle ? ` · ${contact.contactTitle}` : ''}</span><span className="text-slate-500">{contact.email}</span></div>)}</div>}
+                      </div>}
+                    </div>
+                    <button
+                      type="submit"
+                      disabled={isGenerating || jobLookupStatus === 'loading'}
+                      className="w-full inline-flex items-center justify-center gap-2 px-4 py-3 bg-slate-900 hover:bg-slate-800 disabled:bg-slate-400 text-white text-sm font-semibold rounded-xl cursor-pointer"
+                    >
+                      <PlusIcon className="w-4 h-4" />
+                      {isGenerating ? 'Generating...' : jobLookupStatus === 'loading' ? 'Reading job page...' : 'Generate Resume, Drafts & Save'}
+                    </button>
+                  </div>
+                </div>
+              </form>
+            </section>}
+
+            {/* Full-page applications and contacts views */}
+            {(activeTab === 'applications' || activeTab === 'contacts') && <section className="bg-white border border-slate-200 rounded-2xl shadow-sm overflow-hidden">
+              <div className="px-5 py-4 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2">
+                {activeTab === 'applications' && <button onClick={() => setShowTrash(true)} className="ml-auto inline-flex items-center gap-2 rounded-lg border border-slate-200 px-3 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-50"><TrashIcon className="h-4 w-4" />Recycle bin{deletedApps.length > 0 && <span className="rounded-full bg-slate-100 px-1.5 py-0.5">{deletedApps.length}</span>}</button>}
+                {companyFilter && activeTab === 'contacts' && <button onClick={() => setCompanyFilter('')} className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-slate-100 text-xs font-medium cursor-pointer">Filter: {companyFilter} <XIcon className="w-3.5 h-3.5" /></button>}
+              </div>
+
+              {activeTab === 'applications' ? (
+                <div className="overflow-x-auto">
+                  {applications.length === 0 ? (
+                    <div className="p-10 text-center text-sm text-slate-500">
+                      No applications yet for <strong>{activeEmail}</strong>.
+                    </div>
+                  ) : (
+                    <table className="w-full text-left border-collapse">
+                      <thead>
+                        <tr className="border-b border-slate-200 bg-slate-50 text-[11px] font-semibold uppercase text-slate-500">
+                          <th className="py-3 px-4">Company</th>
+                          <th className="py-3 px-4">Role</th>
+                          <th className="py-3 px-4">Application Status</th>
+                          <th className="py-3 px-4 text-right">Actions</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-slate-100 text-sm">
+                        {applications.map((item) => (
+                          <tr key={item.id} className="hover:bg-slate-50/70">
+                            <td className="py-3 px-4">
+                              <button onClick={() => setSelectedJob(item)} className="font-semibold text-sky-700 hover:text-sky-900 hover:underline text-left">{item.company}</button>
+                            </td>
+                            <td className="py-3 px-4 text-sm text-slate-700">{item.role}</td>
+                            <td className="py-3 px-4">
+                              <select
+                                value={['Not Applied','Applied','Interviewing','Rejected','Offer'].includes(item.status) ? item.status : 'Not Applied'}
+                                onChange={(e) => updateAppStatus(item.id, e.target.value)}
+                                className="text-xs font-medium rounded-lg border border-slate-200 bg-white px-2 py-1.5"
+                              >
+                                <option value="Not Applied">Not Applied</option>
+                                <option value="Applied">Applied</option>
+                                <option value="Interviewing">Interviewing</option>
+                                <option value="Rejected">Rejected</option>
+                                <option value="Offer">Offer</option>
+                              </select>
+                            </td>
+                            <td className="py-3 px-4">
+                              <div className="flex items-center justify-end gap-1.5">
+                                <button
+                                  onClick={() => setPreviewApp(item)}
+                                  className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium bg-slate-100 hover:bg-slate-200 rounded-lg cursor-pointer whitespace-nowrap"
+                                >
+                                  <FileTextIcon className="w-3.5 h-3.5" />
+                                  Resume PDF
+                                </button>
+                                <button
+                                  onClick={() => deleteApp(item)}
+                                  className="p-1.5 text-slate-400 hover:text-rose-600 rounded-lg cursor-pointer"
+                                >
+                                  <TrashIcon className="w-4 h-4" />
+                                </button>
+                              </div>
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  )}
+                </div>
+              ) : (
+                <div className="overflow-x-auto">
+                  {visibleContacts.length === 0 ? (
+                    <div className="p-10 text-center text-sm text-slate-500">
+                      No contacts yet.
+                    </div>
+                  ) : (
+                    <table className="w-full text-left border-collapse">
+                      <thead>
+                        <tr className="border-b border-slate-200 bg-slate-50 text-[11px] font-semibold uppercase text-slate-500">
+                          <th className="py-3 px-4">Company</th>
+                          <th className="py-3 px-4">Email</th>
+                          <th className="py-3 px-4">Contact name</th>
+                          <th className="py-3 px-4">Contact title</th>
+                          <th className="py-3 px-4">Email status</th>
+                          <th className="py-3 px-4">Outreach</th>
+                          <th className="py-3 px-4">Sent</th>
+                          <th className="py-3 px-4">Follow-Up (40h)</th>
+                          <th className="py-3 px-4 text-right">Del</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-slate-100 text-sm">
+                        {visibleContacts.map((c) => {
+                          const gmailUrl = buildGmailComposeUrl(
+                            c.email,
+                            c.emailSubject,
+                            c.emailBody,
+                            activeEmail
+                          );
+                          return (
+                            <tr key={c.id} className="hover:bg-slate-50/70">
+                              <td className="py-3 px-4 font-medium text-slate-900">{c.company}</td>
+                              <td className="py-3 px-4 text-sm text-slate-700">{c.email}</td>
+                              <td className="py-3 px-4 text-sm text-slate-700">{c.contactName || '—'}</td>
+                              <td className="py-3 px-4 text-sm text-slate-700">{c.contactTitle || '—'}</td>
+                              <td className="py-3 px-4">
+                                <select
+                                  value={c.status}
+                                  onChange={(e) => updateContactStatus(c, e.target.value)}
+                                  className="text-xs font-medium rounded-lg border border-slate-200 bg-white px-2 py-1.5"
+                                >
+                                  <option value="Drafted">Drafted</option>
+                                  <option value="Sent">Sent</option>
+                                  <option value="Replied">Replied</option>
+                                </select>
+                              </td>
+                              <td className="py-3 px-4">
+                                <div className="flex items-center gap-1.5">
+                                  <a
+                                    href={gmailUrl}
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium bg-slate-900 text-white rounded-lg whitespace-nowrap"
+                                  >
+                                    <ExternalLinkIcon className="w-3.5 h-3.5" />
+                                    Gmail
+                                  </a>
+                                  {c.status === 'Drafted' && (
+                                    <button
+                                      onClick={() => markSent(c)}
+                                      className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium text-emerald-700 bg-emerald-50 border border-emerald-200 rounded-lg cursor-pointer whitespace-nowrap"
+                                    >
+                                      <SendIcon className="w-3 h-3" />
+                                      I sent it
+                                    </button>
+                                  )}
+                                  {gmailReady && c.status === 'Drafted' && <button
+                                    disabled={sendingContactId === c.id}
+                                    onClick={() => sendContactEmail(c)}
+                                    className="inline-flex items-center gap-1 rounded-lg bg-emerald-700 px-2.5 py-1.5 text-[11px] font-semibold text-white whitespace-nowrap disabled:opacity-60"
+                                  >{sendingContactId === c.id ? 'Sending…' : 'Send with Gmail'}</button>}
+                                  <button
+                                    onClick={() => {
+                                      navigator.clipboard?.writeText(
+                                        `Subject: ${c.emailSubject}\n\n${c.emailBody}`
+                                      );
+                                      notify('Copied draft to clipboard.');
+                                    }}
+                                    className="p-1.5 text-slate-500 hover:text-slate-900 rounded-lg cursor-pointer"
+                                    title="Copy draft"
+                                  >
+                                    <CopyIcon className="w-3.5 h-3.5" />
+                                  </button>
+                                </div>
+                              </td>
+                              <td className="py-3 px-4 text-xs text-slate-600 whitespace-nowrap">
+                                {formatDateTime(c.sentAt)}
+                              </td>
+                              <td className="py-3 px-4 whitespace-nowrap">
+                                <div className="flex items-center gap-2">
+                                  <FollowUpBadge
+                                    dueAt={c.followUpDueAt}
+                                    status={c.followUpStatus}
+                                    nowMs={nowMs}
+                                  />
+                                  {c.status === 'Sent' && c.followUpStatus === 'Pending' && c.followUpDueAt && new Date(c.followUpDueAt).getTime() <= nowMs && (() => {
+                                    const draft = buildFollowUpDraft(c);
+                                    return gmailReady
+                                      ? <button disabled={sendingContactId === c.id} onClick={() => sendContactEmail(c, true)} className="rounded-lg bg-sky-700 px-2 py-1 text-[11px] font-semibold text-white whitespace-nowrap disabled:opacity-60">{sendingContactId === c.id ? 'Sending…' : 'Send follow-up'}</button>
+                                      : <a href={buildGmailComposeUrl(c.email, draft.subject, draft.body, activeEmail)} target="_blank" rel="noopener noreferrer" className="rounded-lg bg-sky-700 px-2 py-1 text-[11px] font-semibold text-white whitespace-nowrap">Open follow-up</a>;
+                                  })()}
+                                  <select
+                                    value={c.followUpStatus || 'Pending'}
+                                    onChange={(e) => updateFollowUp(c.id, e.target.value)}
+                                    className="text-[11px] rounded border border-slate-200 bg-white px-1.5 py-1"
+                                  >
+                                    <option value="Pending">Pending</option>
+                                    <option value="Follow-Up Sent">Follow-Up Sent</option>
+                                    <option value="Replied">Replied</option>
+                                  </select>
+                                </div>
+                              </td>
+                              <td className="py-3 px-4 text-right">
+                                <button
+                                  onClick={() => deleteContact(c.id)}
+                                  className="p-1.5 text-slate-400 hover:text-rose-600 rounded-lg cursor-pointer"
+                                >
+                                  <TrashIcon className="w-4 h-4" />
+                                </button>
+                              </td>
+                            </tr>
+                          );
+                        })}
+                      </tbody>
+                    </table>
+                  )}
+                </div>
+              )}
+            </section>}
+          </main>
+
+          {selectedJob && <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/50 p-4" onClick={() => setSelectedJob(null)}>
+            <section className="max-h-[90vh] w-full max-w-4xl overflow-y-auto rounded-2xl bg-white p-5 sm:p-7 shadow-2xl" onClick={(e) => e.stopPropagation()}>
+              <div className="mb-5 flex items-start justify-between gap-4"><div><p className="text-xs font-semibold uppercase tracking-wide text-slate-500">Company interview brief</p><h2 className="mt-1 text-2xl font-bold text-slate-900">{selectedJob.company}</h2><p className="mt-1 text-sm text-slate-600">{selectedJob.role}</p></div><button onClick={() => setSelectedJob(null)} className="rounded-lg p-2 text-slate-500 hover:bg-slate-100" aria-label="Close"><XIcon className="h-5 w-5" /></button></div>
+              <div className="grid gap-3 sm:grid-cols-3"><div className="rounded-xl bg-slate-50 p-3"><p className="text-[11px] uppercase text-slate-500">Job ID</p><p className="mt-1 font-mono text-sm font-semibold text-slate-900">{selectedJob.jobId || 'Not found'}</p></div><div className="rounded-xl bg-slate-50 p-3"><p className="text-[11px] uppercase text-slate-500">Location / compensation</p><p className="mt-1 text-sm font-semibold text-slate-900">{selectedJob.locationComp || 'Not specified'}</p></div><div className="rounded-xl bg-slate-50 p-3"><p className="text-[11px] uppercase text-slate-500">Added</p><p className="mt-1 text-sm font-semibold text-slate-900">{formatDateTime(selectedJob.createdAt)}</p></div></div>
+              {companyResearchLoading && <div className="my-5 flex items-center gap-3 rounded-xl border border-sky-100 bg-sky-50 p-4"><span className="h-5 w-5 animate-spin rounded-full border-2 border-sky-200 border-t-sky-700"/><p className="text-sm font-medium text-sky-900">Researching the company and checking public sources…</p></div>}
+              {!providerKeys[activeProvider] && <p className="my-4 rounded-xl bg-amber-50 p-3 text-sm text-amber-900">Add an API key for {activeProvider} in AI API Settings to research this company.</p>}
+              {selectedJob.companyProfile && !selectedJob.companyProfile._error && <>
+                <div className="mt-5 rounded-2xl bg-gradient-to-r from-slate-900 to-slate-700 p-5 text-white"><p className="text-xs font-semibold uppercase tracking-wider text-slate-300">Quick overview</p><p className="mt-2 text-sm leading-6">{selectedJob.companyProfile.overview || 'Not publicly verified'}</p></div>
+                <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                  {[["Company type", "companyType"], ["Founded", "founded"], ["Founder(s)", "founders"], ["Headquarters", "headquarters"], ["Products and services", "productsServices"], ["Customers and markets", "marketsCustomers"], ["Business model", "businessModel"], ["Employees", "employeeCount"], ["Total funding", "totalFunding"], ["Latest funding", "latestFunding"], ["Valuation", "valuation"], ["Recent news", "recentNews"]].map(([label, key]) => <article key={key} className="rounded-xl border border-slate-200 p-3.5"><h3 className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">{label}</h3><p className="mt-1.5 text-sm leading-5 text-slate-800">{selectedJob.companyProfile[key] || 'Not publicly verified'}</p></article>)}
+                </div>
+                <div className="mt-5 rounded-2xl border border-slate-200 p-4"><h3 className="text-sm font-bold text-slate-900">Two-minute interview flow</h3><div className="mt-3 grid gap-2 sm:grid-cols-4">{[["1 · What they do", selectedJob.companyProfile.productsServices], ["2 · Who they serve", selectedJob.companyProfile.marketsCustomers], ["3 · How they grow", selectedJob.companyProfile.businessModel], ["4 · Why this role", selectedJob.role]].map(([label, value]) => <div key={label} className="rounded-xl bg-slate-50 p-3"><p className="text-xs font-semibold text-slate-700">{label}</p><p className="mt-1.5 text-xs leading-5 text-slate-600">{value || 'Not publicly verified'}</p></div>)}</div></div>
+                <div className="mt-4 rounded-xl bg-emerald-50 p-4"><h3 className="text-sm font-bold text-emerald-950">Interview talking points</h3><ul className="mt-2 list-disc space-y-1 pl-5 text-sm text-emerald-900">{(selectedJob.companyProfile.interviewPoints || []).map((point, index) => <li key={index}>{point}</li>)}</ul></div>
+                {selectedJob.companyProfile.sources?.length > 0 && <div className="mt-4"><p className="mb-2 text-xs font-semibold uppercase text-slate-500">Sources checked</p><div className="flex flex-wrap gap-2">{selectedJob.companyProfile.sources.slice(0, 6).map((source, index) => <a key={`${source.url}-${index}`} href={source.url} target="_blank" rel="noopener noreferrer" className="rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs text-sky-700 hover:bg-slate-50">{source.title}</a>)}</div></div>}
+                <p className="mt-3 text-[11px] text-slate-400">Research time: {formatDateTime(selectedJob.companyProfile.researchedAt)} · Verify figures before using them in an interview.</p>
+              </>}
+              {!companyResearchLoading && selectedJob.companyProfile?._error && <div className="my-4 rounded-xl bg-amber-50 p-4 text-sm text-amber-950"><p className="font-semibold">Company research is temporarily unavailable</p><p className="mt-1">{selectedJob.companyProfile._error}</p><a className="mt-2 inline-block font-semibold text-sky-800 underline" href={`https://www.google.com/search?q=${encodeURIComponent(`${selectedJob.company} founders funding valuation founded`)}`} target="_blank" rel="noopener noreferrer">Search public company information</a></div>}
+              <h3 className="mt-5 text-sm font-semibold text-slate-900">Job description</h3><div className="mt-2 max-h-64 overflow-y-auto whitespace-pre-wrap rounded-xl border border-slate-200 bg-white p-4 text-sm leading-6 text-slate-700">{selectedJob.jobDescription || 'No job description was saved for this application.'}</div>
+            </section>
+          </div>}
+          {showTrash && <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/50 p-4" onClick={() => setShowTrash(false)}>
+            <section className="max-h-[80vh] w-full max-w-xl overflow-hidden rounded-2xl bg-white shadow-2xl" onClick={(e) => e.stopPropagation()}>
+              <div className="flex items-center justify-between border-b border-slate-200 p-5"><div><h2 className="text-lg font-bold text-slate-900">Recycle bin</h2><p className="text-xs text-slate-500">Deleted applications can be restored or removed permanently.</p></div><button onClick={() => setShowTrash(false)} className="rounded-lg p-2 text-slate-500 hover:bg-slate-100"><XIcon className="h-5 w-5" /></button></div>
+              <div className="max-h-[55vh] overflow-y-auto p-4">{deletedApps.length === 0 ? <p className="py-8 text-center text-sm text-slate-500">Recycle bin is empty.</p> : deletedApps.map(app => <div key={app.id} className="flex items-center justify-between gap-3 border-b border-slate-100 py-3"><div><p className="text-sm font-semibold text-slate-900">{app.company}</p><p className="text-xs text-slate-500">{app.role}</p></div><div className="flex gap-2"><button onClick={() => restoreApp(app)} className="rounded-lg bg-slate-900 px-3 py-2 text-xs font-semibold text-white">Restore</button><button onClick={() => permanentlyDeleteApp(app)} className="rounded-lg border border-slate-200 px-3 py-2 text-xs font-semibold text-rose-700">Delete forever</button></div></div>)}</div>
+              <div className="flex justify-end border-t border-slate-200 p-4"><button disabled={!deletedApps.length} onClick={emptyTrash} className="rounded-lg px-3 py-2 text-xs font-semibold text-rose-700 hover:bg-rose-50 disabled:opacity-40">Empty recycle bin</button></div>
+            </section>
+          </div>}
+
+          {/* AI provider and API keys */}
+          {showSettings && (
+            <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4 print:hidden">
+              <div className="bg-white rounded-2xl max-w-lg w-full p-6 shadow-xl">
+                <div className="flex items-center justify-between mb-2"><h3 className="text-lg font-bold">AI API Settings</h3><button onClick={() => setShowSettings(false)} className="p-1 text-slate-500 hover:text-slate-900"><XIcon className="w-5 h-5" /></button></div>
+                <p className="text-xs text-slate-600 mb-4">Choose a provider for job lookup, company research, and application drafting. Saved provider settings sync with your ReachPilot account.</p>
+                <label className="mb-1 block text-xs font-semibold text-slate-600">Active provider</label>
+                <select value={activeProvider} onChange={(e) => setActiveProvider(e.target.value)} className="mb-4 w-full rounded-lg border border-slate-200 px-3 py-2 text-sm">
+                  <option value="gemini">Gemini</option><option value="openai">OpenAI</option><option value="deepseek">DeepSeek</option><option value="sarvam">Sarvam</option><option value="apinex">APInex</option><option value="cloudflare">Cloudflare Workers AI</option>
+                </select>
+                <label className="mb-1 block text-xs font-semibold text-slate-600">{activeProvider === 'cloudflare' ? 'Cloudflare API token' : `${activeProvider[0].toUpperCase()}${activeProvider.slice(1)} API key`}</label><input type="password" value={providerKeys[activeProvider] || ''} onChange={(e) => setProviderKeys(current => ({ ...current, [activeProvider]: e.target.value }))} placeholder="Paste provider key or token" className="mb-3 w-full rounded-lg border border-slate-200 px-3 py-2 text-sm" />
+                {activeProvider === 'cloudflare' && <><label className="mb-1 block text-xs font-semibold text-slate-600">Cloudflare Account ID</label><input value={cloudflareAccountId} onChange={(e) => setCloudflareAccountId(e.target.value)} placeholder="Account ID" className="mb-3 w-full rounded-lg border border-slate-200 px-3 py-2 text-sm" /></>}
+                {activeProvider === 'apinex' && <div className="mb-3">
+                  <label className="mb-1 block text-xs font-semibold text-slate-600">Model available to your APInex key</label>
+                  {apinexModels.length ? <select value={apinexModels.includes(apinexModel) ? apinexModel : ''} onChange={(e) => setApinexModel(e.target.value)} className="mb-2 w-full rounded-lg border border-slate-200 px-3 py-2 text-sm"><option value="" disabled>Select a model</option>{apinexModels.map(model => <option key={model} value={model}>{model}</option>)}</select> : <input value={apinexModel} onChange={(e) => setApinexModel(e.target.value)} placeholder="Model ID" className="mb-2 w-full rounded-lg border border-slate-200 px-3 py-2 text-sm" />}
+                  <button type="button" onClick={loadApinexModels} disabled={apinexModelsLoading} className="rounded-lg border border-slate-200 px-3 py-2 text-xs font-semibold text-slate-700 disabled:opacity-60">{apinexModelsLoading ? 'Checking APInex models…' : 'Load models available to my key'}</button>
+                  <p className="mt-1 text-[11px] leading-4 text-slate-500">ReachPilot checks APInex directly and lets you choose a model your key can access.</p>
+                  {apinexModelsError && <p className="mt-1 text-xs text-rose-600">{apinexModelsError}</p>}
+                </div>}
+                <div className="mb-4 rounded-xl bg-slate-50 p-3 text-xs leading-5 text-slate-600">Saved keys: Gemini {providerKeys.gemini ? '✓' : '—'} · OpenAI {providerKeys.openai ? '✓' : '—'} · DeepSeek {providerKeys.deepseek ? '✓' : '—'} · Sarvam {providerKeys.sarvam ? '✓' : '—'} · APInex {providerKeys.apinex ? '✓' : '—'} · Cloudflare {providerKeys.cloudflare ? '✓' : '—'}<br/>APInex can analyze job links and draft application materials. Company web research needs a provider with web search.</div>
+                <div className="flex justify-end gap-2"><button onClick={() => setShowSettings(false)} className="rounded-lg px-3.5 py-2 text-xs font-medium text-slate-600 hover:bg-slate-100">Cancel</button><button onClick={saveApiSettings} className="rounded-lg bg-slate-900 px-4 py-2 text-xs font-semibold text-white">Save settings</button></div>
+              </div>
+            </div>
+          )}
+
+          {previewApp && <ResumeModal application={previewApp} onClose={() => setPreviewApp(null)} />}
+        </div>
+      );
+    }
+
+    const root = ReactDOM.createRoot(document.getElementById('root'));
+    root.render(<App />);
+  </script>
+</body>
+</html>
