@@ -1,88 +1,197 @@
-# ReachPilot architecture and change log
+# ReachPilot — Complete AI Handoff & Architecture
 
-## Documentation policy
+Last verified against repository source: 2027-01-01.
 
-For every future feature addition, bug fix, configuration change, or production repair, update this repository in the same work session:
-1. Commit the corresponding source code and tests (where applicable).
-2. Append an entry to this document describing the change, reason, affected components, data flow, configuration, and verification.
-3. Update the architecture diagram at `docs/architecture.svg` and the feature flow diagram at `src/outputs/job-outreach-flow.svg` whenever the change affects architecture or user flow.
-4. Update `RECOVERY_STATUS.md` and `README.md` when deployment, setup, or system capabilities change.
-5. Verify the committed files and production deployment before reporting completion.
+## 1. What this system is
 
-Never commit API keys, OAuth secrets, Supabase service-role keys, refresh tokens, cron tokens, or other credentials. Document secret *names* and setup requirements only.
+ReachPilot (also called Sohail Outreach OS) is a browser-based job-search and outreach workspace. It helps a user collect job descriptions, generate application material with a chosen AI provider, track applications and contacts, research companies where supported, connect Gmail, send outreach, and schedule follow-up emails.
 
-## Current architecture
+This repository is the source of truth for the code and documentation committed here. It is not, by itself, a complete export of the live Supabase project or Vercel account configuration. A future AI must inspect the live services when it has authorized access and must not assume that a local repository snapshot contains every secret, dashboard setting, database migration, or scheduled trigger.
 
-### Browser application
-- Production entry point: `/`, serving the single-file application at `src/outputs/launchpad.html`.
-- The frontend manages the user interface, provider configuration entered by the user, job/application/contact workflows, and calls backend endpoints.
-- Provider keys are supplied client-side by the user; do not place their values in source control.
+## 2. Live services and identifiers
 
-### Vercel API
-- `/api/ai-proxy` -> `api/ai-proxy.js`: HTTPS provider proxy. It restricts provider hostnames and supported endpoint paths, forwards selected headers/body, uses a request timeout, and returns upstream status/body.
-- `/api/job-page` -> `api/job-page.js`: public job-page reader. It validates public destinations, revalidates redirects, extracts readable HTML text, and enforces timeouts and response-type checks.
-- The current recovery deployment is an API-based Vercel deployment. The API source files are stored in the repository root under `api/`.
+| Component | Current value |
+|---|---|
+| Product | ReachPilot / Sohail Outreach OS |
+| Git repository | https://github.com/Sohail-yt/sohail-outreach-os |
+| Default branch | main |
+| Production app | https://sohail-outreach-os.vercel.app |
+| Vercel project | sohail-outreach-os |
+| Frontend host | Vercel |
+| Database / auth | Supabase (PostgreSQL) |
+| Supabase project ref | gtvbcxhhtqsikxynkkji |
+| Supabase region | ap-south-1 |
+| Gmail delivery | Gmail API through Supabase Edge Function |
+| Main frontend file | src/outputs/launchpad.html |
 
-### Supabase
-- Project: ReachPilot, ref `gtvbcxhhtqsikxynkkji`, region `ap-south-1`.
-- `reachpilot_collections`: per-user JSONB collections for applications, contacts, deleted records, and provider settings.
-- `reachpilot_gmail_connections`: Gmail connection metadata; refresh token is held through a Vault-backed reference, not documented here.
-- `reachpilot_scheduled_emails`: queued initial and follow-up messages.
-- Edge Function `reachpilot-gmail`: validates user JWTs for user actions, accesses Gmail, stores token references through database RPCs, and processes due follow-ups using a separate cron authorization check.
-- Detailed schema/function inventory: `supabase/RECOVERED_SCHEMA_SNAPSHOT.md`.
-- Deployed Edge Function source: `supabase/functions/reachpilot-gmail/index.ts`.
+Do not put access tokens, private keys, refresh tokens, passwords, or cron secrets in this document.
 
-## Key flows
+## 3. Repository map
 
-### AI generation
-1. User selects a configured provider/model in the browser.
-2. Frontend builds a provider request and sends it to `/api/ai-proxy?url=...`.
-3. Vercel API validates the exact HTTPS host and allowed path.
-4. Proxy forwards the request and returns the upstream provider response.
-5. Frontend renders the result or surfaces the provider error.
+- `src/outputs/launchpad.html` — the complete single-file browser application. This is the main UI and most application logic. Edit this file for frontend features unless the app is deliberately refactored.
+- `src/outputs/job-outreach-flow.svg` — user-facing job outreach workflow diagram.
+- `favicon.svg` — browser tab icon.
+- `vercel.json` — rewrites the root path `/` to `/outputs/launchpad.html`.
+- `api/ai-proxy.js` — Vercel serverless function that proxies supported AI provider requests.
+- `api/job-page.js` — Vercel serverless function that safely fetches and extracts text from public job pages.
+- `supabase/functions/reachpilot-gmail/index.ts` — Supabase Edge Function for Gmail connection, sending, and scheduled follow-up processing.
+- `supabase/RECOVERED_SCHEMA_SNAPSHOT.md` — read-only snapshot of observed live tables, RLS policies, and SQL function definitions. It is not a deployable migration.
+- `docs/ARCHITECTURE.md` — detailed system/data-flow documentation and change log.
+- `docs/architecture.svg` — system architecture diagram.
+- `AGENTS.md` — mandatory instructions for AI coding agents and future maintainers.
+- `README.md` — repository entry point and quick orientation.
+- `RECOVERY_STATUS.md` — recovery, verification, and known-gap checklist.
 
-### Job page import
-1. User supplies a public job posting URL.
-2. Frontend calls `/api/job-page?url=...`.
-3. API validates URL, DNS resolution and public address safety.
-4. Redirect destinations are revalidated.
-5. HTML is fetched and converted to bounded readable text.
-6. Frontend uses the extracted job content in the application workflow.
+## 4. Frontend technology and execution model
 
-### Gmail outreach
-1. User connects Gmail through the ReachPilot Edge Function.
-2. Function validates the user's Supabase JWT and stores refresh-token material through the Vault-backed RPC.
-3. User initiates an email send.
-4. Function sends via Gmail API and updates the contact collection.
-5. Initial send can schedule a follow-up; scheduled processing claims due jobs and sends them using the cron authorization check.
+The frontend is intentionally a single HTML file with no compile/build pipeline currently required:
+- React 18 UMD and ReactDOM 18 UMD loaded from unpkg.
+- Babel Standalone loaded from unpkg to compile in-browser JSX.
+- Tailwind CSS loaded from its CDN.
+- Supabase JavaScript v2 UMD client loaded from jsDelivr.
+- Plain JavaScript, JSX, CSS, browser Fetch API, localStorage, and React hooks.
+- The app is mounted in the HTML document by its inline Babel script.
 
-### Data persistence
-1. Authenticated frontend reads/writes the user's collections.
-2. Supabase RLS protects per-user rows.
-3. Gmail connection and scheduled-message records are handled by the Edge Function/RPC layer.
-4. Secret values are excluded from repository documentation and commits.
+Because the frontend is a single file, keep components, helpers, and state changes organized using the existing section comments. Before a major refactor, add a proper build/test setup and verify parity. CDN availability is a runtime dependency; the page may not render correctly if those external libraries fail to load.
 
-## Deployment and rollback
-- Vercel project: `sohail-outreach-os`.
-- Production domain: https://sohail-outreach-os.vercel.app
-- Public source repository: https://github.com/Sohail-yt/sohail-outreach-os
-- Deploy from verified repository state; inspect deployment file inventory and test critical routes after each production release.
-- Keep the prior READY deployment available as rollback candidate until the new release passes smoke tests.
+## 5. Data and persistence
 
-## Verification checklist for every change
-- Confirm the source change is committed to GitHub.
-- Confirm architecture/flow docs and SVG diagrams match the implementation.
-- Check no credentials or personal data entered the diff.
-- Run syntax/build checks where available.
-- Smoke-test changed routes and the homepage.
-- Check deployment state is READY before announcing success.
-- Record anything not tested as pending rather than claiming it works.
+### Browser localStorage
 
-## Change log
+The frontend uses localStorage for local-first state and preferences. Existing key families include:
+- `job_pipeline_active_email_v2` and `job_pipeline_accounts_v2` for selected/saved workspace email identities.
+- Per-email keys generated by `storageKey(email, type)` for lists such as applications and contacts.
+- `job_pipeline_gemini_api_key_v2` and `reachpilot_provider_keys` for user-entered AI provider keys.
+- `reachpilot_active_provider`, `reachpilot_cloudflare_account_id`, and `reachpilot_apinex_model` for provider configuration.
+- `reachpilot_dark_mode` for theme preference.
+- Company research cache keys beginning `reachpilot_company_brief_`.
 
-### 2027-01-01 — Restore API routes and document production flow
-- Restored `api/ai-proxy.js` with provider-specific HTTPS host/path allowlists.
-- Restored `api/job-page.js` with public URL validation, redirect revalidation, HTML extraction and timeouts.
-- Deployed both API functions with the frontend and favicon.
-- Verified the production homepage returned HTTP 200, both API lambdas were present, and job-page extraction succeeded against a public test page.
-- A real Gemini generation remains unverified because the browser-held provider key was not accessed.
+Important: localStorage is browser/device-specific and is not a secure vault. AI provider keys stored there are exposed to scripts running in the same origin and to anyone with access to that browser profile. Do not move these values into Git. Do not claim they are encrypted at rest.
+
+### Supabase PostgreSQL
+
+The frontend initializes Supabase using the project URL and a publishable/anon client key embedded in the public frontend. This is expected for browser clients only when Row Level Security (RLS) and policies are correctly enforced. Never put a service-role key in the frontend.
+
+Observed tables:
+- `public.reachpilot_collections`: one JSONB payload per user and collection name. The frontend upserts collections such as applications, contacts, deleted_applications, deleted_contacts, and provider_settings. Unique conflict target is `user_id,collection`.
+- `public.reachpilot_gmail_connections`: Gmail identity and token metadata. Refresh-token material is managed through Vault-backed database functions; do not read or publish token values.
+- `public.reachpilot_scheduled_emails`: queued initial/follow-up email jobs, recipient, subject/body, due time, status, attempt count, error, and sent time.
+
+The observed RLS policies on `reachpilot_collections` restrict select/insert/update/delete to rows where `auth.uid() = user_id`. Check the current live policies before relying on this snapshot. Consult `supabase/RECOVERED_SCHEMA_SNAPSHOT.md` for exact observed columns and SQL function definitions.
+
+The frontend's save helper writes to localStorage and, when an authenticated user ID is available, asynchronously upserts the same collection to Supabase. Therefore local browser state and cloud state can diverge if network/auth/save operations fail. Do not assume every localStorage key is cloud-synced.
+
+## 6. AI provider integration
+
+Supported providers referenced by the frontend include Gemini, OpenAI, DeepSeek, Cloudflare, Sarvam, and APInex. Provider/model availability and endpoint behavior depend on the user's own provider account, current provider APIs, and their configured key.
+
+Typical request path:
+1. Frontend builds a provider-specific request.
+2. Frontend sends it to `/api/ai-proxy?url=<encoded-provider-endpoint>`.
+3. `api/ai-proxy.js` checks HTTPS, hostname, and allowed endpoint path.
+4. It forwards only selected headers and the request body to the provider, with a 60-second timeout.
+5. It returns upstream status and response body to the frontend.
+
+The proxy is an endpoint allowlist, not an authentication service. Provider credentials are supplied by the browser and forwarded to the upstream provider; no provider secret should be hardcoded into this repository. The allowlist is a security boundary: any new provider requires explicit host and path review, tests, and documentation.
+
+The frontend also uses provider-specific task logic for structured JSON generation, job analysis, and company research. Some provider capabilities differ; do not claim that every provider supports every feature. Verify the provider branch in the frontend before changing feature claims.
+
+## 7. Job page import
+
+1. User pastes a job URL or job text.
+2. Frontend may call `GET /api/job-page?url=<encoded-url>` for a URL.
+3. `api/job-page.js` accepts HTTP/HTTPS public destinations, rejects local/private addresses, resolves DNS, rechecks redirect destinations, and limits redirect hops.
+4. It accepts HTML/XHTML, extracts bounded readable text (up to 30,000 characters), and returns `{ url, title, text }`.
+5. The frontend passes extracted content into the job/application workflow and AI analysis.
+
+Some job sites block automated retrieval or render content client-side. In those cases the user may need to paste the job description manually. Never weaken SSRF protections just to make a blocked page load.
+
+## 8. Gmail and follow-up architecture
+
+Gmail operations use the Supabase Edge Function `reachpilot-gmail`, not the Vercel AI proxy.
+
+Observed flow:
+1. User authenticates through Supabase and connects Google/Gmail.
+2. Frontend invokes the Edge Function with the `connect` action and the Google provider refresh token returned by the auth flow.
+3. Edge Function validates the user's Supabase JWT for user actions.
+4. Database RPCs store/retrieve the refresh token through Supabase Vault and maintain Gmail connection metadata.
+5. For send actions, the Edge Function obtains a Google access token (or accepts a current provider access token from the client), then calls Gmail API `users/me/messages/send`.
+6. Initial sends update contact state and attempt to create a pending follow-up record.
+7. Follow-up delay currently coded in the Edge Function is 40 hours after the initial send.
+8. Scheduled processing claims due jobs in batches through `reachpilot_claim_due_emails`, validates a cron header against the Vault-backed cron token RPC, checks contact state, and sends eligible follow-ups.
+
+Environment variable names read by the Edge Function:
+- `SUPABASE_URL`
+- `SUPABASE_ANON_KEY`
+- `SUPABASE_SERVICE_ROLE_KEY`
+- `GOOGLE_OAUTH_CLIENT_ID`
+- `GOOGLE_OAUTH_CLIENT_SECRET`
+
+These are names only. Configure values in Supabase Edge Function secrets, never in source files. The database snapshot documents RPCs including `reachpilot_store_gmail_token`, `reachpilot_get_gmail_refresh_token`, `reachpilot_claim_due_emails`, and `reachpilot_get_cron_token`.
+
+A scheduler/cron trigger must call the Edge Function's `run_due` action with the correct cron header for automatic follow-ups to execute. The exact active scheduler configuration is not represented by the committed source snapshot; inspect Supabase dashboard/cron configuration when authorized. Do not assume scheduled delivery works merely because the function exists.
+
+## 9. Hosting and deployment
+
+- Vercel hosts the frontend and Node.js serverless API routes.
+- `vercel.json` rewrites `/` to `/outputs/launchpad.html`.
+- `api/ai-proxy.js` and `api/job-page.js` are Vercel function source files.
+- GitHub is the public source repository.
+- The production domain is `https://sohail-outreach-os.vercel.app`.
+
+A Vercel project may or may not have GitHub automatic deployment connected. Verify project Git settings before assuming a push to `main` automatically deploys. If not connected, deploy through the authorized Vercel integration/API after committing the exact source. Do not claim deployment happened because a commit succeeded.
+
+### Release procedure
+
+1. Inspect current GitHub branch and relevant source before editing.
+2. Identify impacted frontend, API, Supabase, schema, configuration, and docs.
+3. Make the smallest coherent change.
+4. Run syntax/static checks and focused tests where possible.
+5. Update this document, `AGENTS.md`, README, recovery status, and diagrams as applicable.
+6. Review the diff for secrets, personal data, unsafe URL handling, and accidental data migrations.
+7. Commit source and documentation to GitHub.
+8. Deploy only after verifying the intended commit/source is what will be deployed.
+9. Check Vercel deployment reaches READY, then smoke-test the homepage and affected API routes.
+10. Preserve the previous known-good deployment as rollback candidate until the release is verified.
+11. Report commit, deployment URL/status, tests actually run, and remaining gaps. Never invent a successful test.
+
+## 10. Environment and secrets inventory
+
+| Service | Configuration | Where it belongs |
+|---|---|---|
+| Supabase browser client | Project URL + publishable/anon key | Public frontend config; RLS must protect data |
+| AI providers | User's own provider API keys | User's browser settings; not Git |
+| Gmail OAuth | Google OAuth client ID/secret | Supabase Edge Function secrets |
+| Supabase admin access | Service-role key | Supabase Edge Function secret only |
+| Gmail refresh tokens | Vault-backed RPC storage | Supabase Vault |
+| Scheduled follow-up authorization | Cron token in Vault | Supabase Vault / authorized scheduler |
+| Vercel deployment | Vercel account/project access | Connected integration or secure CI secrets |
+
+No actual secret values belong in this inventory. Rotate any credential that has accidentally been committed or exposed; deleting it from the latest commit alone is not sufficient.
+
+## 11. Known gaps and constraints
+
+- The frontend is a single HTML file with CDN dependencies, not a conventional source/build project.
+- The Supabase schema file is a live snapshot, not a replayable migration. Exact migration history is not fully reconstructed.
+- Vercel account settings, domains, environment variables, and Git integration settings are external to this repository.
+- Supabase Auth provider settings, Vault contents, RLS state, and scheduled trigger configuration must be checked live.
+- The AI proxy was smoke-tested for route execution, but an actual successful generation with each provider has not been established by this document.
+- Job-page extraction was smoke-tested against a public test page; this does not guarantee compatibility with every job board.
+- Gmail OAuth, real send, and scheduled follow-up end-to-end verification should be performed with an authorized test account before claiming full operational readiness.
+- Browser localStorage is local-first. Check sync behavior and failure handling when changing persistence.
+- Do not infer current production state from old commit notes; inspect live services when access is available.
+
+## 12. How a future AI should work
+
+Before coding, read `AGENTS.md`, this document, `README.md`, and the recovery status. Then inspect the actual implementation files relevant to the task. Treat code and live service state as authoritative over stale prose. If documentation conflicts with code, verify the behavior, fix the docs, and explain the discrepancy.
+
+Use the smallest safe change. Keep user data and credentials out of commits. For database changes, inspect existing schema and RLS first; write an explicit migration and rollback plan when a schema change is necessary. For API changes, preserve endpoint validation and timeout protections. For Gmail changes, preserve JWT validation, Vault token handling, and cron authorization.
+
+A repository copy alone does not grant access to Vercel, Supabase, Google, or AI providers. An AI needs separately authorized credentials/integrations for those services. With access, it should inspect the live configuration and confirm permissions before taking destructive or production actions.
+
+## 13. Change log
+
+### 2027-01-01 — AI handoff documentation expansion
+- Documented repository layout, frontend runtime, localStorage, Supabase tables/RLS, AI provider proxy, job-page import, Gmail sending, scheduled follow-ups, secrets inventory, hosting, deployment, rollback, verification, and known gaps.
+- Added agent operating instructions so a future AI can safely navigate and change the project.
+- Updated architecture diagram to show the actual browser/local persistence and cloud service boundaries.
