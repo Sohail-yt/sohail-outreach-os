@@ -200,7 +200,7 @@ A repository copy alone does not grant access to Vercel, Supabase, Google, or AI
 - Removed automatic name guessing from email local-parts; a contact name is shown only when extracted from a supported explicit Apollo profile link, avoiding false names such as aliases or team mailbox prefixes.
 - Renamed the Contacts table's `Contact title` column to `Role` for a shorter, clearer description of the person's role at the company.
 - Tightened initial outreach prompts to 80–110 words, requiring one job-description-grounded challenge, a practical solution, and a verified candidate capability without fabricated claims. Rewrote the follow-up draft in a concise, professional tone.
-- Verified the live Supabase cron job is active every minute and recent executions succeeded; the 40-hour follow-up queue is processed automatically when Gmail OAuth and contact eligibility remain valid.
+- Verified the live Supabase cron job is active every minute and recent executions succeeded; the five-minute follow-up queue is processed automatically when Gmail OAuth and contact eligibility remain valid.
 
 ### 2027-01-01 — Remove artificial post-generation pause
 - Removed the fixed one-second wait after AI output and local/cloud collection saves complete, so the application view opens immediately after successful generation.
@@ -211,3 +211,12 @@ A repository copy alone does not grant access to Vercel, Supabase, Google, or AI
 - Added a clearer provider error message after retries are exhausted so users know the provider may be temporarily unavailable or rate-limited.
 - This does not eliminate provider-side outages or quota limits; it reduces failures caused by brief transient interruptions.
 - Verification: source change committed. Production deployment and live provider generation still require post-deploy checks and a user-configured provider key.
+
+
+### 2027-01-01 — Editable five-minute follow-up demo
+- Added a visible Follow-up email editor to each contact row, with editable subject and message plus an explicit Save action.
+- Saved follow-up subject/body are persisted with the contact and are the exact values queued for automatic sending. If the user does not edit the draft, the concise default is queued.
+- Saving edits for an already-sent contact updates its pending scheduled email without resetting the original sent timestamp.
+- Changed the demo delay from 40 hours to five minutes in both the browser and Gmail Edge Function, keeping both scheduling paths consistent.
+- Verified the Supabase organization is on the Free plan. The one-minute cron cadence creates at most 43,200 Edge Function invocations per 30-day month, or 8.64% of the documented 500,000 monthly Free quota, before other project usage. Kept one-minute polling for the five-minute demo; it provides up to roughly one-minute send precision. This is an invocation estimate, not a guarantee of zero database compute usage.
+- The worker only refreshes Google OAuth and contacts Gmail when a due job is claimed; empty checks still invoke the worker. Cron history retention should be cleaned periodically to avoid unbounded run-history growth.
