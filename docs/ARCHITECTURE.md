@@ -240,3 +240,12 @@ A repository copy alone does not grant access to Vercel, Supabase, Google, or AI
 - Contact extraction now recognizes visible plain-text names and Apollo linked names before falling back to an email-derived label.
 - Opening an outreach draft requests a recipient-specific AI draft using the recipient name/title, company, target role and stored job description. The prompt requests current company research and forbids invented candidate achievements or unsupported company gaps.
 - Restored an Open in Gmail compose link alongside the existing Send with Gmail action. The in-app editor remains the source for saved draft edits.
+
+
+### Four-stage follow-up scheduler
+- Each initial Gmail send creates four independently addressable `follow_up` queue rows with `sequence_no` 1–4. The unique key is `(user_id, contact_id, email_kind, sequence_no)`.
+- The Edge Function claims due rows through `reachpilot_claim_due_emails`, sends each through Gmail, marks that sequence sent, and updates `followUpCount`, `followUpStatus`, and the next due timestamp in the contacts collection.
+- Demo cadence is 5 minutes between messages (at approximately 5, 10, 15, and 20 minutes after the original). Standard cadence is 40 hours between messages. The scheduler runs every 30 seconds; delivery can be delayed by Gmail/API latency.
+- The contact editor exposes four separately editable drafts and the cadence selector. Editing updates only unsent queue rows and does not reset completed/sending stages.
+- The client refreshes the contacts collection every 20 seconds so automatically sent stages become visible without a manual reload. Marking a contact Replied prevents later queued messages from being sent.
+- A post-delivery bookkeeping failure does not mark an already delivered message as failed, preventing automatic duplicate retries.
