@@ -29,3 +29,6 @@
 
 ## Important distinction
 The repository is substantially documented for AI handoff, but it is not a full cloud-account export. Secrets, provider accounts, OAuth configuration, Supabase Vault contents, active cron configuration, Vercel project settings, and user data are intentionally not committed. A future AI must obtain separate authorized access and verify those settings rather than infer them.
+
+- [x] Added editable, saveable follow-up subject/body and a five-minute demo schedule in both frontend and Gmail Edge Function.
+- [x] Confirmed Supabase organization plan is Free; one-minute polling estimates 43,200 invocations per 30-day month against 500,000 included monthly invocations, before other functions.
