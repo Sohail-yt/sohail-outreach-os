@@ -228,3 +228,8 @@ A repository copy alone does not grant access to Vercel, Supabase, Google, or AI
 - Added View / edit draft with editable subject/body saved to the contact record; Send with Gmail uses the saved fields.
 - Added a RESUME heading above the candidate name in the printable A4 resume.
 - Company research HTTP 429 remains a separate provider rate-limit issue and was not changed.
+
+
+### Production hotfix — contact table JSX
+- Fixed a malformed JSX container in the Contacts Outreach cell that left a dangling closing div after removing the previous Gmail/manual action controls. This prevented Babel from compiling the app and caused a blank screen.
+- Kept View / edit draft and Send with Gmail intact. Removed the obsolete copy action from that cell.
