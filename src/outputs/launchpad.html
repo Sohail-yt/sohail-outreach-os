@@ -1445,12 +1445,14 @@ Return valid JSON only.`;
           if(typeof draft.subject!=='string'||typeof draft.body!=='string'||!draft.subject.trim()||!draft.body.trim())throw Error('AI did not return a complete draft.');
           setOutreachDraftForm({subject:draft.subject.trim(),body:draft.body.trim()});
         }catch(error){
-          const greeting=firstName&&!firstName.includes('@')?`Hi ${firstName},`:'Hello,';
+          const fallbackName=(contact.contactName||'').trim().split(/\\s+/)[0];
+          const greeting=fallbackName&&!fallbackName.includes('@')?`Hi ${fallbackName},`:'Hello,';
           const company=contact.company||'your company';
           const role=contact.role||app?.role||'the opportunity';
-          const executiveLine=isExecutive
-            ? `I’m reaching out directly because of your role as ${recipientTitle} at ${company}. I’m interested in contributing to the team and would value a brief conversation about where my support and technical experience could be useful.`
-            : `I’m interested in the ${role} opportunity at ${company} and wanted to ask whether you could advise me on the right next step.`;
+          const executive=/founder|co-founder|ceo|cto|chief|owner|president|managing director|partner|vp|vice president|head of/i.test(contact.contactTitle||'');
+          const executiveLine=executive
+            ? `I’m reaching out directly because of your role as ${contact.contactTitle} at ${company}. I’m interested in contributing to the team and would value a brief conversation about where my support and technical experience could be useful.`
+            : `I’m interested in the ${role} opportunity at ${company} and wanted to ask whether you could advise me on the right next step.`
           setOutreachDraftForm({
             subject: contact.emailSubject||`A quick idea for ${company}`,
             body:`${greeting}\\n\\n${executiveLine}\\n\\nI’d be glad to share a concise overview of my background and learn what your team is prioritising.\\n\\nBest regards,\\nSohail\\nBangalore, India`
