@@ -79,12 +79,12 @@ async function refreshGoogleToken(userId: string) {
 }
 
 async function sendGmail(accessToken:string,from:string,to:string,subject:string,body:string,threadId?:string,inReplyTo?:string,references?:string) {
-  if(!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(to))throw Error("The recipient email address is not valid.");
-  const headers=[`From: ${from}`,`To: ${to}`,`Subject: ${(subject||"").replace(/[\\r\\n]+/g," ")}`];
+  if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(to))throw Error("The recipient email address is not valid.");
+  const headers=[`From: ${from}`,`To: ${to}`,`Subject: ${(subject||"").replace(/[\r\n]+/g," ")}`];
   if(inReplyTo)headers.push(`In-Reply-To: ${inReplyTo}`);
   if(references)headers.push(`References: ${references}`);
   headers.push("MIME-Version: 1.0","Content-Type: text/plain; charset=UTF-8","Content-Transfer-Encoding: 8bit","");
-  const response=await fetch("https://gmail.googleapis.com/gmail/v1/users/me/messages/send",{method:"POST",headers:{Authorization:`Bearer ${accessToken}`,"Content-Type":"application/json"},body:JSON.stringify({raw:base64UrlUtf8(headers.concat(body||"").join("\\r\\n")),...(threadId?{threadId}:{})})});
+  const response=await fetch("https://gmail.googleapis.com/gmail/v1/users/me/messages/send",{method:"POST",headers:{Authorization:`Bearer ${accessToken}`,"Content-Type":"application/json"},body:JSON.stringify({raw:base64UrlUtf8(headers.concat(body||"").join("\r\n")),...(threadId?{threadId}:{})})});
   const data=await response.json().catch(()=>({}));if(!response.ok)throw Error(data?.error?.message||`Gmail send failed (${response.status}).`);return data;
 }
 async function getOriginalReplyHeaders(accessToken:string,messageId:string){
