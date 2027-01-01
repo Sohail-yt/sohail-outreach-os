@@ -341,12 +341,27 @@
     // =========================================================================
     async function providerFetch(endpoint, options) {
       const proxy = location.protocol === 'file:' ? 'http://127.0.0.1:4174' : '';
-      return fetch(`${proxy}/api/ai-proxy?url=${encodeURIComponent(endpoint)}`, options);
+      const requestUrl = proxy + '/api/ai-proxy?url=' + encodeURIComponent(endpoint);
+      const retryableStatuses = new Set([429, 500, 502, 503, 504]);
+      let response;
+      for (let attempt = 0; attempt < 3; attempt += 1) {
+        response = await fetch(requestUrl, options);
+        if (!retryableStatuses.has(response.status) || attempt === 2) return response;
+        const retryAfter = Number(response.headers.get('retry-after'));
+        const waitMs = Number.isFinite(retryAfter) && retryAfter > 0
+          ? Math.min(retryAfter * 1000, 5000)
+          : 800 * (2 ** attempt);
+        await new Promise(resolve => setTimeout(resolve, waitMs));
+      }
+      return response;
     }
 
     function providerErrorMessage(provider, status, detail = '') {
       if (provider.toLowerCase() === 'apinex' && status === 404) {
         return `APInex could not find the selected model. Open API settings and paste an exact model ID from your APInex model catalog. ${detail}`.trim();
+      }
+      if ([429, 500, 502, 503, 504].includes(status)) {
+        return `${provider} is temporarily unavailable or rate-limited (HTTP ${status}). ReachPilot retried the request automatically. Wait a moment and try again, or switch to another configured AI provider. ${detail}`.trim();
       }
       if (provider === 'cloudflare' && status === 402) {
         return `Cloudflare returned HTTP 402: its AI Gateway search needs available credits or a search provider key configured on the gateway. To avoid adding billing, switch the active provider to Gemini or DeepSeek. ${detail}`.trim();
