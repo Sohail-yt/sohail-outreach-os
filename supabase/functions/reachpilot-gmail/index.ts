@@ -236,7 +236,9 @@ Deno.serve(async (request: Request) => {
     const subject = String(input.subject || "");
     const body = String(input.body || "");
     const isFollowUp = input.action === "send_follow_up";
+    const initialDrafts = Array.isArray(input.followUps) ? input.followUps as Array<Record<string, unknown>> : [];
     if (!contactId || !to || !subject || !body || (!isFollowUp && !applicationId)) return reply(400, { error: "The contact, recipient, subject, and message are required." });
+    if (!isFollowUp && (initialDrafts.length !== 4 || initialDrafts.some(d => !String(d.subject || "").trim() || !String(d.body || "").trim()))) return reply(400, { error: "Four complete follow-up drafts are required before sending the initial email." });
     try {
       const accessToken = String(input.providerAccessToken || "") || await refreshGoogleToken(user.id);
       await sendGmail(accessToken, user.email, to, subject, body);
@@ -248,8 +250,7 @@ Deno.serve(async (request: Request) => {
         await updateContact(user.id, contactId, sequenceNo, sentAt, nextRows?.[0]?.due_at);
       } else {
         const intervalMinutes = Math.max(5, Math.min(57600, Number(input.followUpIntervalMinutes || 5)));
-        const drafts = Array.isArray(input.followUps) ? input.followUps as Array<Record<string, unknown>> : [];
-        if (drafts.length !== 4) throw new Error("Four follow-up drafts are required before scheduling.");
+        const drafts = initialDrafts;
         const rows = drafts.map((draft, index) => ({ user_id: user.id, contact_id: contactId, application_id: applicationId, email_kind: "follow_up", sequence_no: index + 1, to_email: to, subject: String(draft.subject || `Re: ${subject}`), body: String(draft.body || "I wanted to briefly follow up on my previous note. I remain interested and would be glad to discuss how I could contribute.\n\nBest regards,\nSohail\nBangalore, India"), due_at: new Date(Date.now() + intervalMinutes * 60000 * (index + 1)).toISOString(), status: "pending", attempt_count: 0, last_error: null, sent_at: null }));
         await updateContact(user.id, contactId, 0, sentAt, rows[0].due_at);
         await rest("reachpilot_scheduled_emails?on_conflict=user_id,contact_id,email_kind,sequence_no", { method: "POST", headers: { Prefer: "resolution=merge-duplicates,return=minimal" }, body: JSON.stringify(rows) });
