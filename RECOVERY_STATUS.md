@@ -48,3 +48,13 @@ The repository is substantially documented for AI handoff, but it is not a full 
 - [x] Added four-draft editor and demo/standard interval selector.
 - [x] Updated scheduler to run every 30 seconds and track sent count/completion.
 - [x] Added automatic UI refresh for follow-up progress.
+
+
+- [x] Recipient parsing updated to separate pasted names, multi-part titles, and email domains.
+- [x] Outreach AI and interview research now fall back across configured providers with live research support.
+- [x] Contacts Outreach actions standardized to View / edit draft, Open in Gmail, and Send from Gmail.
+- [x] Gmail follow-up queue stores original thread ID and RFC reply headers; worker sends follow-ups as replies in the original thread.
+- [x] Supabase migration applied for Gmail thread metadata columns.
+- [x] Gmail Edge Function version 14 deployed and active.
+- [x] Vercel production deployment READY; production launchpad returned HTTP 200.
+- [ ] User must reconnect Google once to consent to the expanded Gmail metadata scope. A real end-to-end reply test is still required after consent; previously sent contacts without stored thread metadata cannot be retroactively guaranteed to thread.
