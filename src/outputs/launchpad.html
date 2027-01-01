@@ -801,29 +801,75 @@
     }
 
     function parseContactTargets(raw) {
-      const lines=(raw||'').replace(/\\s*@\\s*/g,'@').replace(/\\s*\\.\\s*/g,'.').split(/\\r?\\n/).map(x=>x.replace(/^[-•*]+\\s*/,'').trim()).filter(Boolean);
-      const out=[],seen=new Set();
-      const roleRx=/\\b(?:Co[- ]?Founder|Founder|CEO|CTO|CFO|COO|CHRO|Chief [A-Za-z &]+ Officer|Head of [A-Za-z &]+|VP|Vice President|Director|Recruiter|Talent Partner|Hiring Manager|HR Manager|Engineering Manager|Product Manager|Manager|Specialist|Engineer|People Partner)\\b/i;
-      const linkedRx=/^\\[([A-Z][A-Za-z'’.-]+(?:\\s+[A-Z][A-Za-z'’.-]+){1,3})\\]\\(https?:\\/\\/app\\.apollo\\.io\\/#/i;
-      for(let i=0;i<lines.length;i++){
-        const emails=lines[i].match(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\\.[A-Z]{2,}/ig)||[];
-        for(const rawEmail of emails){
-          const email=rawEmail.toLowerCase();if(seen.has(email))continue;seen.add(email);
-          let contactName='',contactTitle='';
-          for(let j=i;j>=Math.max(0,i-10);j--){
-            const line=lines[j], linked=line.match(linkedRx);
-            if(linked&&!contactName)contactName=linked[1].trim();
-            const cleaned=line.replace(rawEmail,'').replace(/@\\s*[A-Z0-9.-]+\\.[A-Z]{2,}/ig,'').replace(/\\[[^\\]]+\\]\\((?:https?:\\/\\/[^)]+)\\)/g,'').replace(/\\s+/g,' ').replace(/^[|,·—–-]+|[|,·—–-]+$/g,'').trim();
-            if(!cleaned)continue;
-            const role=cleaned.match(/((?:Co[- ]?Founder|Founder|CEO|CTO|CFO|COO|CHRO|Chief [A-Za-z &]+ Officer|Head of [A-Za-z &]+|VP|Vice President|Director|Recruiter|Talent Partner|Hiring Manager|HR Manager|Engineering Manager|Product Manager|Manager)(?:\\s*(?:,|&|and|\\|)\\s*[A-Za-z][A-Za-z &/-]*)?)/i);
-            if(role&&!contactTitle)contactTitle=role[1].trim();
-            const name=cleaned.replace(/\\b(?:Co[- ]?Founder|Founder|CEO|CTO|CFO|COO|CHRO|Chief [A-Za-z &]+ Officer|Head of [A-Za-z &]+|VP|Vice President|Director|Recruiter|Talent Partner|Hiring Manager|HR Manager|Engineering Manager|Product Manager|Manager)\\b.*$/i,'').replace(/[|,·—–-]+$/,'').trim();
-            const words=name.split(/\\s+/);
-            if(!contactName&&words.length>=2&&words.length<=4&&words.every(x=>/^[A-Z][A-Za-z'’.-]+$/.test(x))&&!roleRx.test(name)&&!/\\b(?:Inc|LLC|Ltd|Company|Technologies|Technology|Data|AI|Labs|Group)\\b/i.test(name))contactName=name;
-          }
-          if(!contactName){const local=email.split('@')[0].replace(/[._-]+/g,' ').replace(/\\d+/g,'').trim();contactName=local.includes(' ')?local.replace(/\\b\\w/g,c=>c.toUpperCase()):'Contact';}
-          out.push({email,contactName,contactTitle});
+      // Accept one recipient per line or pasted Apollo/LinkedIn blocks.
+      // Keep the complete role (including department) and never treat the email domain as a person.
+      const lines = (raw || '')
+        .replace(/\r\n?/g, '\n')
+        .replace(/\s*@\s*/g, '@')
+        .split('\n')
+        .map(line => line.replace(/^[-•*]+\s*/, '').trim())
+        .filter(Boolean);
+      const emailRx = /[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/ig;
+      const roleRx = /\b(?:Co[- ]?Founder|Founder|CEO|CTO|CFO|COO|CHRO|Chief [A-Za-z &]+ Officer|Head of [A-Za-z &]+|VP|Vice President|Director|Recruiter|Talent Partner|Hiring Manager|HR Manager|Engineering Manager|Product Manager|People Partner|Manager|Specialist|Engineer)\b/i;
+      const cleanLine = value => value
+        .replace(/\[[^\]]+\]\((?:https?:\/\/[^)]+)\)/g, ' ')
+        .replace(/https?:\/\/\S+/g, ' ')
+        .replace(/[|,·—–]+/g, ' ')
+        .replace(/\s+/g, ' ')
+        .trim();
+      const isLikelyName = value => {
+        const words = value.split(/\s+/);
+        return words.length >= 2 && words.length <= 4 &&
+          words.every(word => /^[A-Z][A-Za-z'’.-]+$/.test(word)) &&
+          !roleRx.test(value) &&
+          !/\b(?:Inc|LLC|Ltd|Company|Technologies|Technology|Data|AI|Labs|Group)\b/i.test(value);
+      };
+      const out = [];
+      const seen = new Set();
+      const allEmails = [];
+      lines.forEach((line, lineIndex) => {
+        for (const match of line.matchAll(emailRx)) {
+          allEmails.push({ email: match[0].toLowerCase(), lineIndex });
         }
+      });
+      for (const { email, lineIndex } of allEmails) {
+        if (seen.has(email)) continue;
+        seen.add(email);
+        let contactName = '';
+        let contactTitle = '';
+        let company = '';
+        const context = lines.slice(Math.max(0, lineIndex - 8), lineIndex + 1);
+        // Explicit "Title @Company" blocks are common in copied contact cards.
+        for (const rawLine of context) {
+          const line = cleanLine(rawLine.replace(email, ''));
+          const at = line.match(/^(.{2,90}?)\s*@\s*([A-Z][A-Za-z0-9&.' -]{1,55})$/);
+          if (at) {
+            if (!contactTitle && roleRx.test(at[1])) contactTitle = at[1].trim();
+            if (!company) company = at[2].trim();
+          }
+        }
+        for (let index = context.length - 1; index >= 0; index--) {
+          const line = cleanLine(context[index].replace(email, '').replace(/@[A-Z0-9.-]+\.[A-Z]{2,}/ig, ''));
+          if (!line) continue;
+          if (!contactTitle && roleRx.test(line)) contactTitle = line;
+          if (!contactName && isLikelyName(line)) contactName = line;
+        }
+        // If the source uses "Name — Title" on one line, split it without losing the title.
+        if (!contactName || !contactTitle) {
+          for (const rawLine of context) {
+            const line = cleanLine(rawLine.replace(email, ''));
+            const match = line.match(/^(.{2,70}?)\s+(?:[-–—|,]\s*)?((?:Co[- ]?Founder|Founder|CEO|CTO|CFO|COO|CHRO|Chief .+ Officer|Head of .+|VP|Vice President|Director|Recruiter|Talent Partner|Hiring Manager|HR Manager|Engineering Manager|Product Manager).*)$/i);
+            if (match) {
+              if (!contactName && isLikelyName(match[1].trim())) contactName = match[1].trim();
+              if (!contactTitle) contactTitle = match[2].trim();
+            }
+          }
+        }
+        if (!contactName) {
+          const local = email.split('@')[0].replace(/[._-]+/g, ' ').replace(/\d+/g, '').trim();
+          contactName = local.includes(' ') ? local.replace(/\b\w/g, char => char.toUpperCase()) : '';
+        }
+        out.push({ email, contactName: contactName || 'Contact', contactTitle, company });
       }
       return out;
     }
