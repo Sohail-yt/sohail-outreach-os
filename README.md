@@ -36,6 +36,7 @@ AI-assisted job application and outreach workspace.
 - Browser persistence: localStorage plus authenticated Supabase collection sync.
 - AI provider resilience: transient 429/500/502/503/504 responses are retried up to three attempts with backoff.
 - Generation UX: after AI output and saves finish, the app switches to the applications view immediately without an artificial one-second pause; remote AI latency is provider-dependent.
+- Outreach: concise 80–110 word drafts require a job-description-grounded challenge and verified candidate capability; contact names are not guessed from email aliases. The active Supabase cron checks due 40-hour follow-ups every minute (live status verified 2027-01-01).
 
 ## Deployment
 
