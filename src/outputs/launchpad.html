@@ -1314,7 +1314,7 @@
           setCompanyOverride('');
           setRoleOverride('');
           setTargetEmailsInput('');
-          await new Promise((resolve) => setTimeout(resolve, 1000));
+          // Switch views immediately after generation; avoid an artificial 1-second pause.
           setActiveTab('applications');
           setCompanyFilter('');
           window.scrollTo({ top: 0, behavior: 'smooth' });
