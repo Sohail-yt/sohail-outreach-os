@@ -1414,19 +1414,49 @@
         setOutreachGenerating(true);
         try{
           const firstName=(contact.contactName||'').trim().split(/\\s+/)[0];
-          const prompt=`Create a personalized cold outreach email as JSON with exactly two string fields: subject and body.
-Recipient: ${contact.contactName||'not reliably identified'}; title: ${contact.contactTitle||'not reliably identified'}; email: ${contact.email}.
-Company: ${contact.company}; target role: ${contact.role||app?.role||'relevant role'}.
+          const candidateName='Sohail';
+          const recipientTitle=(contact.contactTitle||'').trim();
+          const isExecutive=/founder|co-founder|ceo|cto|chief|owner|president|managing director|partner|vp|vice president|head of/i.test(recipientTitle);
+          const prompt=`Write one genuinely personalized cold outreach email as JSON with exactly two string fields: subject and body.
+Candidate name: ${candidateName}. Candidate location: Bangalore, India.
+Recipient full name: ${contact.contactName||'not identified'}.
+Recipient title: ${recipientTitle||'not identified'}.
+Recipient email: ${contact.email}.
+Company: ${contact.company||'not identified'}.
+Target role/opportunity: ${contact.role||app?.role||'a relevant opportunity'}.
 Job description: ${(app?.jobDescription||'').slice(0,12000)}.
-Research public company products, customers, stage and priorities. Use one evidence-based opportunity only; never invent a weakness or company fact. If evidence is unavailable, use a role-specific observation.
-Subject: 3-8 words, memorable, catchy, professionally witty/semi-funny where natural, curiosity-provoking but not clickbait. Avoid generic application subjects.
-Body: 65-90 words. Greet by first name only if confidently identified, otherwise "Hello,". Founder/CTO/executive: show company understanding and connect an evidenced opportunity to the role. Recruiter/employee: concise respectful interest and ask for correct hiring contact/process.
-Use only verified candidate facts. Do not invent skills, years, achievements or metrics. No links, emojis or contact details. End exactly with "Best regards,\\nSohail\\nBangalore, India". Return valid JSON only.`;
+Recipient classification: ${isExecutive?'FOUNDER / EXECUTIVE':'NON-EXECUTIVE / RECRUITING OR EMPLOYEE'}.
+CRITICAL PERSONALIZATION RULES:
+- Never address this recipient as "Dear Hiring Manager" or imply they are a hiring manager unless their actual title explicitly says so.
+- If a full name is present, greet them by their first name (for example, "Hi ${firstName||'there'},"). If no name is present, use "Hello,".
+- For a founder/co-founder/CEO/CTO, write directly to them as a founder/executive: show concise understanding of their company and connect one credible, evidence-based business/technical opportunity to how Sohail could contribute. Do not ask them to forward the message to HR.
+- For a recruiter/HR contact, use a respectful hiring-focused greeting and ask about the relevant role/process.
+- For another employee, write as a peer-to-peer introduction and ask whether they can point Sohail to the right person only if appropriate.
+Research public company products, customers, stage and priorities. Use one evidence-based opportunity only; never invent a weakness, company fact, or source. If reliable evidence is unavailable, use a specific observation from the supplied role/job description instead.
+Subject: 3-7 words; specific, memorable, relevant to the company and recipient; professionally witty only if natural. Avoid generic subjects like "Job Application", "Following Up", "Opportunity", "Quick Chat", and "Interested in a Role". Do not use fake urgency or clickbait.
+Body: 70-110 words, natural human tone, semi-formal and confident. Make clear why this exact person is being contacted and what Sohail is asking for. No fabricated candidate experience, skills, years, achievements or metrics. No links or emojis.
+Sign exactly:
+Best regards,
+Sohail
+Bangalore, India
+Return valid JSON only.`;
           const result=await providerJsonWithFallback(prompt,{providers:candidates,provider:activeProvider,providerKeys,cloudflareAccountId,apinexModel,task:'research'});
           const draft=result?.data||{};
           if(typeof draft.subject!=='string'||typeof draft.body!=='string'||!draft.subject.trim()||!draft.body.trim())throw Error('AI did not return a complete draft.');
           setOutreachDraftForm({subject:draft.subject.trim(),body:draft.body.trim()});
-        }catch(error){notify(`AI draft generation failed: ${error.message}. Existing draft remains editable.`,'error');}
+        }catch(error){
+          const greeting=firstName&&!firstName.includes('@')?`Hi ${firstName},`:'Hello,';
+          const company=contact.company||'your company';
+          const role=contact.role||app?.role||'the opportunity';
+          const executiveLine=isExecutive
+            ? `I’m reaching out directly because of your role as ${recipientTitle} at ${company}. I’m interested in contributing to the team and would value a brief conversation about where my support and technical experience could be useful.`
+            : `I’m interested in the ${role} opportunity at ${company} and wanted to ask whether you could advise me on the right next step.`;
+          setOutreachDraftForm({
+            subject: contact.emailSubject||`A quick idea for ${company}`,
+            body:`${greeting}\\n\\n${executiveLine}\\n\\nI’d be glad to share a concise overview of my background and learn what your team is prioritising.\\n\\nBest regards,\\nSohail\\nBangalore, India`
+          });
+          notify(`AI research was unavailable, so I created a recipient-aware draft instead: ${error.message}`,'error');
+        }
         finally{setOutreachGenerating(false);}
       };
 
