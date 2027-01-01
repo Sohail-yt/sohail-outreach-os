@@ -801,43 +801,28 @@
     }
 
     function parseContactTargets(raw) {
-      const normalized = (raw || '').replace(/\s*@\s*/g, '@').replace(/\s*\.\s*/g, '.');
-      const lines = normalized.split(/\r?\n/).map(line => line.trim()).filter(Boolean);
-      const out = [];
-      const seen = new Set();
-      const roleLine = /\b(?:Founder|Co-Founder|CEO|CTO|CFO|COO|CHRO|Chief [A-Za-z &]+|Head of [A-Za-z &]+|VP|Vice President|Director|Recruiter|Talent Partner|Hiring Manager|HR Manager|Manager|Specialist|Engineer|Operations|Logistics|Business|People Partner)\b/i;
-      const nameLine = /^\[([A-Z][A-Za-z'’.-]+(?:\s+[A-Z][A-Za-z'’.-]+){0,2})\]\(https?:\/\/app\.apollo\.io\/\#/i;
-      for (let i = 0; i < lines.length; i++) {
-        const emails = lines[i].match(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/ig) || [];
-        for (const emailRaw of emails) {
-          const email = emailRaw.toLowerCase();
-          if (seen.has(email)) continue;
-          seen.add(email);
-          let contactTitle = '';
-          for (let j = i; j >= Math.max(0, i - 14); j--) {
-            const candidate = lines[j].replace(/^[-•*]+\s*/, '').replace(/\s+/g, ' ');
-            if (/^(?:Founder\s*(?:&|and)\s*CEO|Co-Founder|Founder|CEO|CTO|CFO|COO|CHRO)$/i.test(candidate) || (/^(?:Head of|Chief |Vice President|VP |Director|Recruiter|Talent Partner|Hiring Manager|HR Manager|Manager|Operations and|Operations |Logistics|Business)/i.test(candidate) && candidate.length < 90)) {
-              contactTitle = candidate;
-              break;
-            }
+      const lines=(raw||'').replace(/\\s*@\\s*/g,'@').replace(/\\s*\\.\\s*/g,'.').split(/\\r?\\n/).map(x=>x.replace(/^[-•*]+\\s*/,'').trim()).filter(Boolean);
+      const out=[],seen=new Set();
+      const roleRx=/\\b(?:Co[- ]?Founder|Founder|CEO|CTO|CFO|COO|CHRO|Chief [A-Za-z &]+ Officer|Head of [A-Za-z &]+|VP|Vice President|Director|Recruiter|Talent Partner|Hiring Manager|HR Manager|Engineering Manager|Product Manager|Manager|Specialist|Engineer|People Partner)\\b/i;
+      const linkedRx=/^\\[([A-Z][A-Za-z'’.-]+(?:\\s+[A-Z][A-Za-z'’.-]+){1,3})\\]\\(https?:\\/\\/app\\.apollo\\.io\\/#/i;
+      for(let i=0;i<lines.length;i++){
+        const emails=lines[i].match(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\\.[A-Z]{2,}/ig)||[];
+        for(const rawEmail of emails){
+          const email=rawEmail.toLowerCase();if(seen.has(email))continue;seen.add(email);
+          let contactName='',contactTitle='';
+          for(let j=i;j>=Math.max(0,i-10);j--){
+            const line=lines[j], linked=line.match(linkedRx);
+            if(linked&&!contactName)contactName=linked[1].trim();
+            const cleaned=line.replace(rawEmail,'').replace(/@\\s*[A-Z0-9.-]+\\.[A-Z]{2,}/ig,'').replace(/\\[[^\\]]+\\]\\((?:https?:\\/\\/[^)]+)\\)/g,'').replace(/\\s+/g,' ').replace(/^[|,·—–-]+|[|,·—–-]+$/g,'').trim();
+            if(!cleaned)continue;
+            const role=cleaned.match(/((?:Co[- ]?Founder|Founder|CEO|CTO|CFO|COO|CHRO|Chief [A-Za-z &]+ Officer|Head of [A-Za-z &]+|VP|Vice President|Director|Recruiter|Talent Partner|Hiring Manager|HR Manager|Engineering Manager|Product Manager|Manager)(?:\\s*(?:,|&|and|\\|)\\s*[A-Za-z][A-Za-z &/-]*)?)/i);
+            if(role&&!contactTitle)contactTitle=role[1].trim();
+            const name=cleaned.replace(/\\b(?:Co[- ]?Founder|Founder|CEO|CTO|CFO|COO|CHRO|Chief [A-Za-z &]+ Officer|Head of [A-Za-z &]+|VP|Vice President|Director|Recruiter|Talent Partner|Hiring Manager|HR Manager|Engineering Manager|Product Manager|Manager)\\b.*$/i,'').replace(/[|,·—–-]+$/,'').trim();
+            const words=name.split(/\\s+/);
+            if(!contactName&&words.length>=2&&words.length<=4&&words.every(x=>/^[A-Z][A-Za-z'’.-]+$/.test(x))&&!roleRx.test(name)&&!/\\b(?:Inc|LLC|Ltd|Company|Technologies|Technology|Data|AI|Labs|Group)\\b/i.test(name))contactName=name;
           }
-          let contactName = '';
-          for (let j = i; j >= Math.max(0, i - 12); j--) {
-            const linked = lines[j].match(nameLine);
-            if (linked) { contactName = linked[1].replace(/-{2,}/g, '—').trim(); break; }
-            const beforeEmail = lines[j].split(emailRaw)[0].replace(/^[-•*]+\s*/, '').replace(/[|,·—–-]+\s*$/, '').trim();
-            const candidate = beforeEmail.replace(/\s+/g, ' ');
-            const words = candidate.split(' ').filter(Boolean);
-            const looksLikeName = words.length >= 2 && words.length <= 4 &&
-              words.every(word => /^[A-Z][A-Za-z'’.-]+$/.test(word)) &&
-              !roleLine.test(candidate) && !/\b(?:Inc|LLC|Ltd|Company|Founder|Co-Founder|CEO|CTO|Manager|Recruiter|Engineer)\b/i.test(candidate);
-            if (looksLikeName) { contactName = candidate; break; }
-          }
-          if (!contactName) {
-            const local = email.split('@')[0].replace(/[._-]+/g, ' ').replace(/\d+/g, '').trim();
-            contactName = local.replace(/\b\w/g, c => c.toUpperCase());
-          }
-          out.push({ email, contactName, contactTitle });
+          if(!contactName){const local=email.split('@')[0].replace(/[._-]+/g,' ').replace(/\\d+/g,'').trim();contactName=local.includes(' ')?local.replace(/\\b\\w/g,c=>c.toUpperCase()):'Contact';}
+          out.push({email,contactName,contactTitle});
         }
       }
       return out;
@@ -930,6 +915,17 @@
       return { data: JSON.parse(json), sources };
     }
 
+    async function providerJsonWithFallback(prompt,{providers,provider,providerKeys,cloudflareAccountId,apinexModel,task='text'}) {
+      const order=[provider,...providers].filter((x,i,all)=>x&&all.indexOf(x)===i),errors=[];
+      for(const candidate of order){
+        const key=providerKeys[candidate]||'';
+        if(!key||(candidate==='cloudflare'&&!cloudflareAccountId)||(task==='research'&&['apinex','sarvam'].includes(candidate)))continue;
+        try{return await providerJson(prompt,{provider:candidate,apiKey:key,cloudflareAccountId,apinexModel,task});}
+        catch(error){errors.push(candidate+': '+(error.message||'failed'));}
+      }
+      throw Error(errors.join(' | ')||'No configured research-capable AI provider is available.');
+    }
+
     async function extractJobFieldsWithAI(input, provider, apiKey, cloudflareAccountId, apinexModel) {
       if (!apiKey || !input.trim()) return { _error: `Add a ${provider} API key in AI API Settings.` };
       try {
@@ -948,19 +944,14 @@
       } catch (error) { return { _error: error.message || `${provider} job lookup failed.` }; }
     }
 
-    async function researchCompany(company, role, provider, apiKey, cloudflareAccountId, apinexModel) {
-      if (provider === 'sarvam') return { _error: 'Sarvam can summarize company information you paste, but it does not provide live web search here.' };
-      if (provider === 'apinex') return { _error: 'APInex can analyze the job posting and create application drafts. Live company web research is not enabled for this provider.' };
-      if (!apiKey || !company) return null;
-      const cacheKey = `reachpilot_company_brief_${provider}_${company.trim().toLowerCase()}`;
-      try { const cached = localStorage.getItem(cacheKey); if (cached) return JSON.parse(cached); } catch {}
-      const prompt = `Research company "${company}" for an interview for "${role || 'a role'}" using current web search. Return JSON fields overview, companyType, founded, founders, headquarters, productsServices, marketsCustomers, businessModel, employeeCount, totalFunding, latestFunding, valuation, recentNews, interviewPoints (3 strings). Only state facts supported by the search results; use "Not publicly verified" otherwise. Do not confuse similarly named companies.`;
-      try {
-        const result = await providerJson(prompt, { provider, apiKey, cloudflareAccountId, apinexModel, task: 'research' });
-        const profile = { ...result.data, sources: result.sources, researchedAt: new Date().toISOString() };
-        try { localStorage.setItem(cacheKey, JSON.stringify(profile)); } catch {}
-        return profile;
-      } catch (error) { return { _error: error.message || `${provider} company research failed.` }; }
+    async function researchCompany(company,role,provider,apiKey,cloudflareAccountId,apinexModel,providerKeys={}) {
+      if(!company)return null;
+      const cacheKey=`reachpilot_company_brief_v2_${company.trim().toLowerCase()}`;
+      try{const cached=localStorage.getItem(cacheKey);if(cached)return JSON.parse(cached);}catch{}
+      const prompt=`Research company "${company}" for an interview for "${role||'a role'}" using current web search. Return JSON fields overview, companyType, founded, founders, headquarters, productsServices, marketsCustomers, businessModel, employeeCount, totalFunding, latestFunding, valuation, recentNews, interviewPoints (3 strings). Only state facts supported by search results; use "Not publicly verified" otherwise. Avoid similarly named companies.`;
+      const configured=Object.keys(providerKeys).filter(k=>providerKeys[k]);
+      try{const result=await providerJsonWithFallback(prompt,{providers:configured,provider,providerKeys:{...providerKeys,[provider]:apiKey||providerKeys[provider]},cloudflareAccountId,apinexModel,task:'research'});const profile={...result.data,sources:result.sources,researchedAt:new Date().toISOString()};try{localStorage.setItem(cacheKey,JSON.stringify(profile));}catch{}return profile;}
+      catch(error){return {_error:`Company research unavailable from configured providers: ${error.message}`};}
     }
 
     function App() {
@@ -1218,7 +1209,7 @@
         if (!selectedJob || selectedJob.companyProfile || !providerKeys[activeProvider]) return;
         let cancelled = false;
         setCompanyResearchLoading(true);
-        researchCompany(selectedJob.company, selectedJob.role, activeProvider, providerKeys[activeProvider] || '', cloudflareAccountId, apinexModel).then(profile => {
+        researchCompany(selectedJob.company, selectedJob.role, activeProvider, providerKeys[activeProvider] || '', cloudflareAccountId, apinexModel, providerKeys).then(profile => {
           if (cancelled || !profile) return;
           if (profile._error) { notify(profile._error, 'error'); return; }
           const updated = { ...selectedJob, companyProfile: profile };
@@ -1248,7 +1239,7 @@
         const { error } = await supabaseClient.auth.signInWithOAuth({
           provider: 'google',
           options: {
-            scopes: 'email profile https://www.googleapis.com/auth/gmail.send',
+            scopes: 'email profile https://www.googleapis.com/auth/gmail.send https://www.googleapis.com/auth/gmail.metadata',
             queryParams: { access_type: 'offline', prompt: 'consent', include_granted_scopes: 'true' },
             redirectTo: window.location.origin + window.location.pathname,
           },
@@ -1370,44 +1361,27 @@
 
       const openOutreachEditor = async (contact) => {
         setEditingOutreach(contact);
-        setOutreachDraftForm({ subject: contact.emailSubject || '', body: contact.emailBody || '' });
-        const app = applications.find(item => item.id === contact.applicationId);
-        const apiKey = providerKeys[activeProvider] || '';
-        if (!apiKey) {
-          notify('Add an AI provider key to generate a researched, person-specific outreach draft. The saved draft is still editable.', 'error');
-          return;
-        }
+        setOutreachDraftForm({subject:contact.emailSubject||'',body:contact.emailBody||''});
+        const app=applications.find(item=>item.id===contact.applicationId);
+        const candidates=['gemini','openai','deepseek','cloudflare'].filter(p=>providerKeys[p]&&!(p==='cloudflare'&&!cloudflareAccountId));
+        if(!candidates.length){notify('Configure at least one AI provider with live research support. The current draft remains editable.','error');return;}
         setOutreachGenerating(true);
-        try {
-          const firstName = (contact.contactName || '').trim().split(/\s+/)[0];
-          const prompt = `Create one highly personalized cold outreach email as JSON with exactly two string fields: subject and body.
-Candidate: Sohail, based in Bangalore, India. Do not add a candidate email address or phone number.
-Recipient: ${contact.contactName || 'the recipient'}.
-Recipient title: ${contact.contactTitle || 'Not provided'}.
-Recipient email: ${contact.email}.
-Company: ${contact.company}.
-Target role: ${contact.role || app?.role || 'the relevant role'}.
-Job description: ${(app?.jobDescription || '').slice(0, 12000)}.
-Company context: research the company's product, customers, stage, and public information. Identify one specific, credible business or execution gap/opportunity that is supported by public evidence or the job description. Never invent a weakness, financial metric, traction, or internal problem. If no reliable gap is available, use a thoughtful observation about the product or role instead.
-Writing rules:
-- Subject must be concise, specific, professional, curiosity-provoking, and 3-8 words. No emojis, links, clickbait, or generic "Job Application".
-- Body must be readable in 25-30 seconds, 65-90 words maximum.
-- Start exactly with "Dear ${firstName || 'Hiring Manager'}," followed by a blank line, then "Hi, this is Sohail.".
-- For a founder/co-founder/executive, show genuine understanding of the startup and one evidence-based opportunity or gap, then explain how Sohail can take ownership and reduce execution workload for the target role.
-- For an employee, recruiter, or other team member, be respectful and direct: introduce Sohail, state interest in working with the company in the target role, connect one relevant requirement to the candidate's verified background, and ask if they can point him to the right person or process.
-- Use only candidate facts present in the supplied job description or explicitly provided candidate profile. Do not invent skills, years, achievements, results, or experience. If candidate background is not specified, keep the claim modest and ask for a conversation.
-- No links, no email address, no phone number, no emojis.
-- End exactly with "Best regards,\nSohail\nBangalore, India".
-Return valid JSON only.`;
-          const result = await providerJson(prompt, { provider: activeProvider, apiKey, cloudflareAccountId, apinexModel, task: 'research' });
-          const draft = result?.data || {};
-          if (typeof draft.subject !== 'string' || typeof draft.body !== 'string' || !draft.subject.trim() || !draft.body.trim()) throw new Error('AI did not return a complete personalized draft.');
-          setOutreachDraftForm({ subject: draft.subject.trim(), body: draft.body.trim() });
-        } catch (error) {
-          notify(`Could not generate researched draft: ${error.message}. Existing draft remains available.`, 'error');
-        } finally {
-          setOutreachGenerating(false);
-        }
+        try{
+          const firstName=(contact.contactName||'').trim().split(/\\s+/)[0];
+          const prompt=`Create a personalized cold outreach email as JSON with exactly two string fields: subject and body.
+Recipient: ${contact.contactName||'not reliably identified'}; title: ${contact.contactTitle||'not reliably identified'}; email: ${contact.email}.
+Company: ${contact.company}; target role: ${contact.role||app?.role||'relevant role'}.
+Job description: ${(app?.jobDescription||'').slice(0,12000)}.
+Research public company products, customers, stage and priorities. Use one evidence-based opportunity only; never invent a weakness or company fact. If evidence is unavailable, use a role-specific observation.
+Subject: 3-8 words, memorable, catchy, professionally witty/semi-funny where natural, curiosity-provoking but not clickbait. Avoid generic application subjects.
+Body: 65-90 words. Greet by first name only if confidently identified, otherwise "Hello,". Founder/CTO/executive: show company understanding and connect an evidenced opportunity to the role. Recruiter/employee: concise respectful interest and ask for correct hiring contact/process.
+Use only verified candidate facts. Do not invent skills, years, achievements or metrics. No links, emojis or contact details. End exactly with "Best regards,\\nSohail\\nBangalore, India". Return valid JSON only.`;
+          const result=await providerJsonWithFallback(prompt,{providers:candidates,provider:activeProvider,providerKeys,cloudflareAccountId,apinexModel,task:'research'});
+          const draft=result?.data||{};
+          if(typeof draft.subject!=='string'||typeof draft.body!=='string'||!draft.subject.trim()||!draft.body.trim())throw Error('AI did not return a complete draft.');
+          setOutreachDraftForm({subject:draft.subject.trim(),body:draft.body.trim()});
+        }catch(error){notify(`AI draft generation failed: ${error.message}. Existing draft remains editable.`,'error');}
+        finally{setOutreachGenerating(false);}
       };
 
       const saveOutreachDraft = () => {
@@ -1420,7 +1394,7 @@ Return valid JSON only.`;
         setContacts(next);
         saveList(activeEmail, 'contacts', next);
         setEditingOutreach(null);
-        notify('Outreach draft saved. Send with Gmail will use this version.');
+        notify('Outreach draft saved. Send from Gmail will use this version.');
       };
 
       const saveFollowUpDraft = async () => {
@@ -1904,7 +1878,7 @@ Return valid JSON only.`;
                                 <div className="flex flex-col items-start gap-1.5">
                                   <button onClick={() => openOutreachEditor(c)} className="text-left text-[11px] font-semibold text-sky-700 hover:underline">View / edit draft</button>
                                   <a href={buildGmailComposeUrl(c.email, c.emailSubject, c.emailBody, activeEmail)} target="_blank" rel="noopener noreferrer" className="text-left text-[11px] font-semibold text-slate-600 hover:text-slate-900 hover:underline">Open in Gmail</a>
-                                  {gmailReady && c.status === 'Drafted' && <button disabled={sendingContactId === c.id} onClick={() => sendContactEmail(c)} className="inline-flex items-center gap-1 rounded-lg bg-emerald-700 px-2.5 py-1.5 text-[11px] font-semibold text-white whitespace-nowrap disabled:opacity-60">{sendingContactId === c.id ? 'Sending…' : 'Send with Gmail'}</button>}
+                                  {gmailReady && c.status === 'Drafted' && <button disabled={sendingContactId === c.id} onClick={() => sendContactEmail(c)} className="inline-flex items-center gap-1 rounded-lg bg-emerald-700 px-2.5 py-1.5 text-[11px] font-semibold text-white whitespace-nowrap disabled:opacity-60">{sendingContactId === c.id ? 'Sending…' : 'Send from Gmail'}</button>}
                                 </div>
                               </td>
                               <td className="py-3 px-4 text-xs text-slate-600 whitespace-nowrap">
