@@ -990,6 +990,21 @@
       const [darkMode, setDarkMode] = useState(() => localStorage.getItem('reachpilot_dark_mode') === 'true');
       const [jobParseVersion, setJobParseVersion] = useState(0);
       const [detectedJobId, setDetectedJobId] = useState('');
+      useEffect(() => {
+        if (!authSession?.user?.id || !supabaseClient) return;
+        let active = true;
+        const refreshFollowUpState = async () => {
+          const { data, error } = await supabaseClient.from('reachpilot_collections')
+            .select('payload')
+            .eq('user_id', authSession.user.id)
+            .eq('collection', 'contacts')
+            .maybeSingle();
+          if (!error && active && Array.isArray(data?.payload)) setContacts(data.payload);
+        };
+        refreshFollowUpState();
+        const interval = setInterval(refreshFollowUpState, 20000);
+        return () => { active = false; clearInterval(interval); };
+      }, [authSession?.user?.id]);
 
       const saveGoogleRefreshToken = async (session) => {
         if (!session?.provider_refresh_token || !session?.user?.id || !supabaseClient) return;
@@ -1429,7 +1444,8 @@ Return valid JSON only.`;
 
       const markSent = (contact, scheduleFollowUp = true) => {
         const sent = new Date();
-        const due = new Date(sent.getTime() + FOLLOW_UP_DELAY_MS);
+        const intervalMinutes = Number(contact.followUpIntervalMinutes || FOLLOW_UP_DEMO_INTERVAL_MINUTES);
+        const due = new Date(sent.getTime() + intervalMinutes * 60 * 1000);
         const nextContacts = contacts.map((c) =>
           c.id === contact.id
             ? {
