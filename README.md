@@ -36,7 +36,7 @@ AI-assisted job application and outreach workspace.
 - Browser persistence: localStorage plus authenticated Supabase collection sync.
 - AI provider resilience: transient 429/500/502/503/504 responses are retried up to three attempts with backoff.
 - Generation UX: after AI output and saves finish, the app switches to the applications view immediately without an artificial one-second pause; remote AI latency is provider-dependent.
-- Outreach: concise 80–110 word drafts require a job-description-grounded challenge and verified candidate capability; contact names are not guessed from email aliases. The active Supabase cron checks due 40-hour follow-ups every minute (live status verified 2027-01-01).
+- Outreach: concise 80–110 word drafts require a job-description-grounded challenge and verified candidate capability; contact names are not guessed from email aliases. The active Supabase cron checks due five-minute demo follow-ups every minute (live status verified 2027-01-01).
 
 ## Deployment
 
@@ -49,3 +49,12 @@ Never commit API keys, OAuth secrets, Supabase service-role keys, refresh tokens
 ## Important limitations
 
 This repo includes source and documentation, but not cloud credentials or every live dashboard setting. The Supabase schema file is a read-only snapshot, not a replayable migration. Verify live Supabase policies, Edge Function secrets, cron/scheduler configuration, Vercel environment variables, domains, and Git integration with authorized access. See [the full architecture and known gaps](./docs/ARCHITECTURE.md#known-gaps-and-constraints).
+
+
+## Follow-up demo
+
+- Each contact has a **View / edit draft** action for the follow-up subject and body.
+- Saving persists the edited draft and updates an already-pending scheduled email. Leaving it untouched uses the default draft.
+- The current demo schedules follow-ups five minutes after the initial message is sent. A contact reply or status change cancels the pending follow-up.
+- The scheduler checks every minute, so a due message is normally sent within about one minute after its five-minute due time.
+- The Supabase organization is on Free. At one invocation per minute, this worker uses approximately 43,200 Edge Function invocations per 30-day month, versus the documented 500,000 monthly Free quota. Actual usage also includes other function calls and database compute is separate.
