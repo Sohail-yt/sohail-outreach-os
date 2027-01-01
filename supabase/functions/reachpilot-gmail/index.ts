@@ -78,27 +78,22 @@ async function refreshGoogleToken(userId: string) {
   return data.access_token as string;
 }
 
-async function sendGmail(accessToken: string, from: string, to: string, subject: string, body: string) {
-  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(to)) throw new Error("The recipient email address is not valid.");
-  const safeSubject = (subject || "").replace(/[\r\n]+/g, " ");
-  const raw = [
-    `From: ${from}`,
-    `To: ${to}`,
-    `Subject: ${safeSubject}`,
-    "MIME-Version: 1.0",
-    "Content-Type: text/plain; charset=UTF-8",
-    "Content-Transfer-Encoding: 8bit",
-    "",
-    body || "",
-  ].join("\r\n");
-  const response = await fetch("https://gmail.googleapis.com/gmail/v1/users/me/messages/send", {
-    method: "POST",
-    headers: { Authorization: `Bearer ${accessToken}`, "Content-Type": "application/json" },
-    body: JSON.stringify({ raw: base64UrlUtf8(raw) }),
-  });
-  const data = await response.json().catch(() => ({}));
-  if (!response.ok) throw new Error(data?.error?.message || `Gmail send failed (${response.status}).`);
-  return data;
+async function sendGmail(accessToken:string,from:string,to:string,subject:string,body:string,threadId?:string,inReplyTo?:string,references?:string) {
+  if(!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(to))throw Error("The recipient email address is not valid.");
+  const headers=[`From: ${from}`,`To: ${to}`,`Subject: ${(subject||"").replace(/[\\r\\n]+/g," ")}`];
+  if(inReplyTo)headers.push(`In-Reply-To: ${inReplyTo}`);
+  if(references)headers.push(`References: ${references}`);
+  headers.push("MIME-Version: 1.0","Content-Type: text/plain; charset=UTF-8","Content-Transfer-Encoding: 8bit","");
+  const response=await fetch("https://gmail.googleapis.com/gmail/v1/users/me/messages/send",{method:"POST",headers:{Authorization:`Bearer ${accessToken}`,"Content-Type":"application/json"},body:JSON.stringify({raw:base64UrlUtf8(headers.concat(body||"").join("\\r\\n")),...(threadId?{threadId}:{})})});
+  const data=await response.json().catch(()=>({}));if(!response.ok)throw Error(data?.error?.message||`Gmail send failed (${response.status}).`);return data;
+}
+async function getOriginalReplyHeaders(accessToken:string,messageId:string){
+  if(!messageId)return {messageId:"",references:""};
+  const response=await fetch(`https://gmail.googleapis.com/gmail/v1/users/me/messages/${encodeURIComponent(messageId)}?format=metadata&metadataHeaders=Message-ID&metadataHeaders=References&metadataHeaders=In-Reply-To`,{headers:{Authorization:`Bearer ${accessToken}`}});
+  const data=await response.json().catch(()=>({}));if(!response.ok)throw Error(data?.error?.message||"Could not read original Gmail message headers.");
+  const headers=Array.isArray(data.payload?.headers)?data.payload.headers:[],get=(n:string)=>String(headers.find((h:Record<string,unknown>)=>String(h.name||"").toLowerCase()===n.toLowerCase())?.value||"");
+  const messageIdHeader=get("Message-ID"),references=[get("References"),get("In-Reply-To"),messageIdHeader].filter(Boolean).join(" ");
+  return {messageId:messageIdHeader,references};
 }
 
 async function updateContact(userId: string, contactId: string, sequenceNo: number, sentAt: string, nextDueAt?: string) {
@@ -134,7 +129,7 @@ async function runDueJobs() {
         await updateJob(job.user_id, job.contact_id, sequenceNo, "cancelled", new Date().toISOString(), "Contact state changed or this sequence was already sent.");
         continue;
       }
-      await sendGmail(accessToken, account?.[0]?.gmail_email || "", job.to_email, job.subject, job.body);
+      await sendGmail(accessToken, account?.[0]?.gmail_email || "", job.to_email, job.subject, job.body, job.thread_id || undefined, job.reply_to_message_id || undefined, job.references_header || undefined);
       gmailDelivered = true;
       const sentAt = new Date().toISOString();
       await updateJob(job.user_id, job.contact_id, sequenceNo, "sent", sentAt);
@@ -211,18 +206,18 @@ Deno.serve(async (request: Request) => {
     try {
       const sentAt = String(input.sentAt || new Date().toISOString());
       const base = new Date(sentAt).getTime();
-      const existing = await rest(`reachpilot_scheduled_emails?user_id=eq.${encodeURIComponent(user.id)}&contact_id=eq.${encodeURIComponent(contactId)}&email_kind=eq.follow_up&select=id,sequence_no,status`);
+      const existing = await rest(`reachpilot_scheduled_emails?user_id=eq.${encodeURIComponent(user.id)}&contact_id=eq.${encodeURIComponent(contactId)}&email_kind=eq.follow_up&select=id,sequence_no,status,thread_id,reply_to_message_id,references_header`);
       const contactRows = await rest(`reachpilot_collections?user_id=eq.${encodeURIComponent(user.id)}&collection=eq.contacts&select=payload`);
       const savedContacts = Array.isArray(contactRows?.[0]?.payload) ? contactRows[0].payload : [];
       const savedContact = savedContacts.find((item: Record<string, unknown>) => item.id === contactId);
       const alreadySentCount = Math.max(0, ...(existing || []).filter((item: Record<string, unknown>) => item.status === "sent").map((item: Record<string, unknown>) => Number(item.sequence_no || 0)));
       const sentCount = Math.max(0, Math.min(4, Math.max(Number(savedContact?.followUpCount || 0), alreadySentCount)));
       const schedulingBase = Math.max(Date.now(), base);
-      const rows = drafts.map((draft, index) => ({ user_id: user.id, contact_id: contactId, application_id: applicationId, email_kind: "follow_up", sequence_no: index + 1, to_email: to, subject: String(draft.subject).trim(), body: String(draft.body).trim(), due_at: new Date(schedulingBase + intervalMinutes * 60000 * Math.max(1, index + 1 - sentCount)).toISOString(), status: "pending", attempt_count: 0, last_error: null, sent_at: null }));
+      const rows = drafts.map((draft, index) => ({ user_id: user.id, contact_id: contactId, application_id: applicationId, email_kind: "follow_up", sequence_no: index + 1, to_email: to, subject: String(draft.subject).trim(), body: String(draft.body).trim(), thread_id: savedContact?.gmailThreadId || null, reply_to_message_id: savedContact?.gmailMessageId || null, references_header: savedContact?.gmailReferences || null, due_at: new Date(schedulingBase + intervalMinutes * 60000 * Math.max(1, index + 1 - sentCount)).toISOString(), status: "pending", attempt_count: 0, last_error: null, sent_at: null }));
       for (const row of rows) {
         const prior = (existing || []).find((item: Record<string, unknown>) => Number(item.sequence_no) === row.sequence_no);
         if (prior?.status === "sent" || prior?.status === "sending" || prior?.status === "cancelled") continue;
-        if (prior?.id) await rest(`reachpilot_scheduled_emails?id=eq.${encodeURIComponent(String(prior.id))}`, { method: "PATCH", headers: { Prefer: "return=minimal" }, body: JSON.stringify({ subject: row.subject, body: row.body, to_email: row.to_email, status: "pending", attempt_count: 0, last_error: null }) });
+        if (prior?.id) await rest(`reachpilot_scheduled_emails?id=eq.${encodeURIComponent(String(prior.id))}`, { method: "PATCH", headers: { Prefer: "return=minimal" }, body: JSON.stringify({ subject: row.subject, body: row.body, to_email: row.to_email, thread_id: row.thread_id, reply_to_message_id: row.reply_to_message_id, references_header: row.references_header, status: "pending", attempt_count: 0, last_error: null }) });
         else await rest("reachpilot_scheduled_emails", { method: "POST", headers: { Prefer: "return=minimal" }, body: JSON.stringify(row) });
       }
       await updateContact(user.id, contactId, sentCount, sentAt, rows[sentCount]?.due_at);
@@ -256,7 +251,7 @@ Deno.serve(async (request: Request) => {
         await updateContact(user.id, contactId, 0, sentAt, rows[0].due_at);
         await rest("reachpilot_scheduled_emails?on_conflict=user_id,contact_id,email_kind,sequence_no", { method: "POST", headers: { Prefer: "resolution=merge-duplicates,return=minimal" }, body: JSON.stringify(rows) });
       }
-      return reply(200, { sent: true, sentAt, followUpScheduled: !isFollowUp, followUpDueAt: isFollowUp ? null : new Date(Date.now() + 5 * 60 * 1000).toISOString(), followUpsScheduled: isFollowUp ? 0 : 4 });
+      return reply(200, { sent: true, sentAt, followUpScheduled: !isFollowUp, followUpDueAt: isFollowUp ? null : new Date(Date.now() + 5 * 60 * 1000).toISOString(), followUpsScheduled: isFollowUp ? 0 : 4, threadId: sent.threadId || null, messageId: sent.id || null });
     } catch (error) {
       return reply(502, { error: error instanceof Error ? error.message : "Gmail could not send this message." });
     }
