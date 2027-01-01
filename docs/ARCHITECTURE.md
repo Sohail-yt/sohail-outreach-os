@@ -94,7 +94,7 @@ Typical request path:
 
 The proxy is an endpoint allowlist, not an authentication service. Provider credentials are supplied by the browser and forwarded to the upstream provider; no provider secret should be hardcoded into this repository. The allowlist is a security boundary: any new provider requires explicit host and path review, tests, and documentation.
 
-The frontend also uses provider-specific task logic for structured JSON generation, job analysis, and company research. Some provider capabilities differ; do not claim that every provider supports every feature. Verify the provider branch in the frontend before changing feature claims. After a successful generation, the UI switches to the applications view immediately; there is no artificial one-second post-generation wait. Total AI generation time remains dependent on the selected provider, network, prompt size, and account limits, so a 750 ms end-to-end guarantee is not realistic for remote AI calls.
+The frontend also uses provider-specific task logic for structured JSON generation, job analysis, and company research. Some provider capabilities differ; do not claim that every provider supports every feature. Outreach generation asks for a concise 80–110 word message grounded in a specific challenge from the job description and a verified candidate capability; missing candidate facts remain explicit placeholders. Contact names are not inferred from email local-parts, and the Contacts table labels the person's company role as `Role`. Verify the provider branch in the frontend before changing feature claims. After a successful generation, the UI switches to the applications view immediately; there is no artificial one-second post-generation wait. Total AI generation time remains dependent on the selected provider, network, prompt size, and account limits, so a 750 ms end-to-end guarantee is not realistic for remote AI calls.
 
 ## 7. Job page import
 
@@ -129,7 +129,7 @@ Environment variable names read by the Edge Function:
 
 These are names only. Configure values in Supabase Edge Function secrets, never in source files. The database snapshot documents RPCs including `reachpilot_store_gmail_token`, `reachpilot_get_gmail_refresh_token`, `reachpilot_claim_due_emails`, and `reachpilot_get_cron_token`.
 
-A scheduler/cron trigger must call the Edge Function's `run_due` action with the correct cron header for automatic follow-ups to execute. The exact active scheduler configuration is not represented by the committed source snapshot; inspect Supabase dashboard/cron configuration when authorized. Do not assume scheduled delivery works merely because the function exists.
+The active Supabase `pg_cron` job (job ID 1) is configured to call `reachpilot-gmail` with the `run_due` action every minute. Live inspection on 2027-01-01 confirmed the job is active and recent runs succeeded. Initial Gmail sends schedule a follow-up 40 hours later; the worker claims due jobs, refreshes Gmail OAuth, sends, and updates contact state. Delivery still depends on valid OAuth credentials, a queued job, and the recipient/contact remaining eligible. Re-check live cron status and run history before claiming it is operational.
 
 ## 9. Hosting and deployment
 
@@ -195,6 +195,12 @@ A repository copy alone does not grant access to Vercel, Supabase, Google, or AI
 - Documented repository layout, frontend runtime, localStorage, Supabase tables/RLS, AI provider proxy, job-page import, Gmail sending, scheduled follow-ups, secrets inventory, hosting, deployment, rollback, verification, and known gaps.
 - Added agent operating instructions so a future AI can safely navigate and change the project.
 - Updated architecture diagram to show the actual browser/local persistence and cloud service boundaries.
+
+### 2027-01-01 — Improve contact identity and outreach drafts
+- Removed automatic name guessing from email local-parts; a contact name is shown only when extracted from a supported explicit Apollo profile link, avoiding false names such as aliases or team mailbox prefixes.
+- Renamed the Contacts table's `Contact title` column to `Role` for a shorter, clearer description of the person's role at the company.
+- Tightened initial outreach prompts to 80–110 words, requiring one job-description-grounded challenge, a practical solution, and a verified candidate capability without fabricated claims. Rewrote the follow-up draft in a concise, professional tone.
+- Verified the live Supabase cron job is active every minute and recent executions succeeded; the 40-hour follow-up queue is processed automatically when Gmail OAuth and contact eligibility remain valid.
 
 ### 2027-01-01 — Remove artificial post-generation pause
 - Removed the fixed one-second wait after AI output and local/cloud collection saves complete, so the application view opens immediately after successful generation.
