@@ -233,3 +233,10 @@ A repository copy alone does not grant access to Vercel, Supabase, Google, or AI
 ### Production hotfix — contact table JSX
 - Fixed a malformed JSX container in the Contacts Outreach cell that left a dangling closing div after removing the previous Gmail/manual action controls. This prevented Babel from compiling the app and caused a blank screen.
 - Kept View / edit draft and Send with Gmail intact. Removed the obsolete copy action from that cell.
+
+
+### Resume column and recipient-specific outreach
+- Added a dedicated Resume table column with a concise PDF action; the Actions column remains separate.
+- Contact extraction now recognizes visible plain-text names and Apollo linked names before falling back to an email-derived label.
+- Opening an outreach draft requests a recipient-specific AI draft using the recipient name/title, company, target role and stored job description. The prompt requests current company research and forbids invented candidate achievements or unsupported company gaps.
+- Restored an Open in Gmail compose link alongside the existing Send with Gmail action. The in-app editor remains the source for saved draft edits.
