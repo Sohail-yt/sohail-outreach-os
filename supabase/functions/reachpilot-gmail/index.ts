@@ -216,7 +216,7 @@ Deno.serve(async (request: Request) => {
       const savedContacts = Array.isArray(contactRows?.[0]?.payload) ? contactRows[0].payload : [];
       const savedContact = savedContacts.find((item: Record<string, unknown>) => item.id === contactId);
       const alreadySentCount = Math.max(0, ...(existing || []).filter((item: Record<string, unknown>) => item.status === "sent").map((item: Record<string, unknown>) => Number(item.sequence_no || 0)));
-      const sentCount = Math.max(0, Math.min(4, Number(savedContact?.followUpCount || 0), alreadySentCount));
+      const sentCount = Math.max(0, Math.min(4, Math.max(Number(savedContact?.followUpCount || 0), alreadySentCount)));
       const rows = drafts.map((draft, index) => ({ user_id: user.id, contact_id: contactId, application_id: applicationId, email_kind: "follow_up", sequence_no: index + 1, to_email: to, subject: String(draft.subject).trim(), body: String(draft.body).trim(), due_at: new Date(base + intervalMinutes * 60000 * (index + 1)).toISOString(), status: "pending", attempt_count: 0, last_error: null, sent_at: null }));
       for (const row of rows) {
         const prior = (existing || []).find((item: Record<string, unknown>) => Number(item.sequence_no) === row.sequence_no);
