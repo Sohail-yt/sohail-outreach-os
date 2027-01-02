@@ -32,7 +32,7 @@ AI-assisted job application and outreach workspace.
 - Hosting/API: Vercel frontend hosting and Node.js serverless functions.
 - Database/auth: Supabase PostgreSQL, Supabase Auth, Row Level Security, Vault-backed RPCs.
 - Email: Google OAuth and Gmail API through a Supabase Edge Function.
-- AI: user-configured Gemini, OpenAI, DeepSeek, Cloudflare, Sarvam, and APInex endpoints, subject to provider-specific feature support.
+- AI: user-configured Gemini, OpenAI, DeepSeek, Cloudflare, Sarvam, APInex, Groq, and OpenRouter endpoints, subject to provider-specific feature support. Groq uses `llama-3.3-70b-versatile`; OpenRouter uses `meta-llama/llama-3.3-70b-instruct:free`.
 - Browser persistence: localStorage plus authenticated Supabase collection sync.
 - AI provider resilience: transient 429/500/502/503/504 responses are retried up to three attempts with backoff.
 - Generation UX: after AI output and saves finish, the app switches to the applications view immediately without an artificial one-second pause; remote AI latency is provider-dependent.
@@ -79,6 +79,14 @@ Applications show a dedicated **Resume** column with a **PDF** action. Contact o
 
 Each initial email schedules four independent follow-up messages. Demo mode spaces them 5 minutes apart. Standard mode spaces them 40 hours apart. Open **View / edit 4 drafts** in Contacts to edit all four messages and choose the interval. ReachPilot refreshes follow-up progress automatically.
 
+
+### AI provider update — 2027-01-02
+
+- Added Groq and OpenRouter to AI API Settings.
+- Added structured generation and research/job task routing through the existing provider proxy.
+- Extended the Vercel proxy allowlist to only the exact Groq and OpenRouter chat-completions endpoints.
+- Provider keys remain user-supplied and stored in browser localStorage; do not treat this as encrypted secret storage.
+- Live generation with the user's keys must be verified after deployment.
 
 ### Reliable outreach update
 - Context-aware recipient parsing separates names and multi-part roles from email domains.
