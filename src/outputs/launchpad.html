@@ -395,6 +395,10 @@
         endpoint = 'https://api.sarvam.ai/v2/chat/completions'; model = 'sarvam-105b'; headers = { Authorization: `Bearer ${apiKey}`, 'api-subscription-key': apiKey };
       } else if (provider === 'apinex') {
         endpoint = 'https://api.apinex.bond/v1/chat/completions'; model = apinexModel || 'deepseek-v4-flash'; headers = { Authorization: `Bearer ${apiKey}` };
+      } else if (provider === 'groq') {
+        endpoint = 'https://api.groq.com/openai/v1/chat/completions'; model = 'llama-3.3-70b-versatile'; headers = { Authorization: `Bearer ${apiKey}` };
+      } else if (provider === 'openrouter') {
+        endpoint = 'https://openrouter.ai/api/v1/chat/completions'; model = 'meta-llama/llama-3.3-70b-instruct:free'; headers = { Authorization: `Bearer ${apiKey}`, 'HTTP-Referer': 'https://sohail-outreach-os.vercel.app', 'X-Title': 'ReachPilot' };
       } else if (provider === 'cloudflare') {
         if (!cloudflareAccountId) throw new Error('Add your Cloudflare Account ID in AI API Settings.');
         endpoint = `https://api.cloudflare.com/client/v4/accounts/${encodeURIComponent(cloudflareAccountId)}/ai/v1/chat/completions`;
@@ -901,6 +905,19 @@
         return { data: JSON.parse(json), sources };
       }
 
+      if (provider === 'groq' || provider === 'openrouter') {
+        const endpoint = provider === 'groq' ? 'https://api.groq.com/openai/v1/chat/completions' : 'https://openrouter.ai/api/v1/chat/completions';
+        const headers = { Authorization: `Bearer ${apiKey}`, ...(provider === 'openrouter' ? { 'HTTP-Referer': 'https://sohail-outreach-os.vercel.app', 'X-Title': 'ReachPilot' } : {}) };
+        const model = provider === 'groq' ? 'llama-3.3-70b-versatile' : 'meta-llama/llama-3.3-70b-instruct:free';
+        const response = await providerFetch(endpoint, { method: 'POST', headers: { ...headers, 'Content-Type': 'application/json' }, body: JSON.stringify({ model, messages: [{ role: 'user', content: `${prompt}\\n\\nReturn valid JSON only. Do not wrap it in markdown.` }], response_format: { type: 'json_object' }, temperature: 0.2, max_tokens: 4096 }) });
+        const payload = await response.json().catch(() => ({}));
+        if (!response.ok) throw new Error(providerErrorMessage(provider, response.status, payload?.error?.message || payload?.message || ''));
+        const content = payload?.choices?.[0]?.message?.content || '';
+        const json = content.match(/\\{[\\s\\S]*\\}/)?.[0];
+        if (!json) throw new Error(`${provider} returned no structured data. Try again.`);
+        return { data: JSON.parse(json), sources: [] };
+      }
+
       if (provider === 'sarvam') {
         const response = await providerFetch('https://api.sarvam.ai/v2/chat/completions', { method: 'POST', headers: { Authorization: `Bearer ${apiKey}`, 'api-subscription-key': apiKey, 'Content-Type': 'application/json' }, body: JSON.stringify({ model: 'sarvam-105b', messages: [{ role: 'user', content: `${prompt}\n\nReturn valid JSON only. Do not wrap it in markdown.` }], temperature: 0.2, max_tokens: 4096 }) });
         const payload = await response.json().catch(() => ({}));
@@ -945,6 +962,10 @@
       } else if (provider === 'apinex') {
         endpoint = 'https://api.apinex.bond/v1/chat/completions'; headers = { Authorization: `Bearer ${apiKey}` };
         body = { model: apinexModel || 'deepseek-v4-flash', messages: [{ role: 'user', content: `${prompt}\n\nReturn valid JSON only. Do not wrap it in markdown.` }], temperature: 0.2, max_tokens: 4096 };
+      } else if (provider === 'groq' || provider === 'openrouter') {
+        endpoint = provider === 'groq' ? 'https://api.groq.com/openai/v1/chat/completions' : 'https://openrouter.ai/api/v1/chat/completions';
+        headers = { Authorization: `Bearer ${apiKey}`, ...(provider === 'openrouter' ? { 'HTTP-Referer': 'https://sohail-outreach-os.vercel.app', 'X-Title': 'ReachPilot' } : {}) };
+        body = { model: provider === 'groq' ? 'llama-3.3-70b-versatile' : 'meta-llama/llama-3.3-70b-instruct:free', messages: [{ role: 'user', content: prompt }], response_format: { type: 'json_object' }, temperature: 0.2, max_tokens: 4096 };
       } else if (provider === 'deepseek') {
         endpoint = 'https://api.deepseek.com/chat/completions'; headers = { Authorization: `Bearer ${apiKey}` };
         body = { model: 'deepseek-flash', messages: [{ role: 'user', content: prompt }], response_format: { type: 'json_object' }, ...(task === 'job' ? { tools: [{ type: 'deepseek_read_url' }] } : task === 'research' ? { tools: [{ type: 'deepseek_web_search' }] } : {}) };
@@ -2041,7 +2062,7 @@ Return valid JSON only.`;
                 <p className="text-xs text-slate-600 mb-4">Choose a provider for job lookup, company research, and application drafting. Saved provider settings sync with your ReachPilot account.</p>
                 <label className="mb-1 block text-xs font-semibold text-slate-600">Active provider</label>
                 <select value={activeProvider} onChange={(e) => setActiveProvider(e.target.value)} className="mb-4 w-full rounded-lg border border-slate-200 px-3 py-2 text-sm">
-                  <option value="gemini">Gemini</option><option value="openai">OpenAI</option><option value="deepseek">DeepSeek</option><option value="sarvam">Sarvam</option><option value="apinex">APInex</option><option value="cloudflare">Cloudflare Workers AI</option>
+                  <option value="gemini">Gemini</option><option value="openai">OpenAI</option><option value="deepseek">DeepSeek</option><option value="sarvam">Sarvam</option><option value="apinex">APInex</option><option value="groq">Groq</option><option value="openrouter">OpenRouter</option><option value="cloudflare">Cloudflare Workers AI</option>
                 </select>
                 <label className="mb-1 block text-xs font-semibold text-slate-600">{activeProvider === 'cloudflare' ? 'Cloudflare API token' : `${activeProvider[0].toUpperCase()}${activeProvider.slice(1)} API key`}</label><input type="password" value={providerKeys[activeProvider] || ''} onChange={(e) => setProviderKeys(current => ({ ...current, [activeProvider]: e.target.value }))} placeholder="Paste provider key or token" className="mb-3 w-full rounded-lg border border-slate-200 px-3 py-2 text-sm" />
                 {activeProvider === 'cloudflare' && <><label className="mb-1 block text-xs font-semibold text-slate-600">Cloudflare Account ID</label><input value={cloudflareAccountId} onChange={(e) => setCloudflareAccountId(e.target.value)} placeholder="Account ID" className="mb-3 w-full rounded-lg border border-slate-200 px-3 py-2 text-sm" /></>}
@@ -2052,7 +2073,7 @@ Return valid JSON only.`;
                   <p className="mt-1 text-[11px] leading-4 text-slate-500">ReachPilot checks APInex directly and lets you choose a model your key can access.</p>
                   {apinexModelsError && <p className="mt-1 text-xs text-rose-600">{apinexModelsError}</p>}
                 </div>}
-                <div className="mb-4 rounded-xl bg-slate-50 p-3 text-xs leading-5 text-slate-600">Saved keys: Gemini {providerKeys.gemini ? '✓' : '—'} · OpenAI {providerKeys.openai ? '✓' : '—'} · DeepSeek {providerKeys.deepseek ? '✓' : '—'} · Sarvam {providerKeys.sarvam ? '✓' : '—'} · APInex {providerKeys.apinex ? '✓' : '—'} · Cloudflare {providerKeys.cloudflare ? '✓' : '—'}<br/>APInex can analyze job links and draft application materials. Company web research needs a provider with web search.</div>
+                <div className="mb-4 rounded-xl bg-slate-50 p-3 text-xs leading-5 text-slate-600">Saved keys: Gemini {providerKeys.gemini ? '✓' : '—'} · OpenAI {providerKeys.openai ? '✓' : '—'} · DeepSeek {providerKeys.deepseek ? '✓' : '—'} · Sarvam {providerKeys.sarvam ? '✓' : '—'} · APInex {providerKeys.apinex ? '✓' : '—'} · Groq {providerKeys.groq ? '✓' : '—'} · OpenRouter {providerKeys.openrouter ? '✓' : '—'} · Cloudflare {providerKeys.cloudflare ? '✓' : '—'}<br/>APInex can analyze job links and draft application materials. Company web research needs a provider with web search.</div>
                 <div className="flex justify-end gap-2"><button onClick={() => setShowSettings(false)} className="rounded-lg px-3.5 py-2 text-xs font-medium text-slate-600 hover:bg-slate-100">Cancel</button><button onClick={saveApiSettings} className="rounded-lg bg-slate-900 px-4 py-2 text-xs font-semibold text-white">Save settings</button></div>
               </div>
             </div>
