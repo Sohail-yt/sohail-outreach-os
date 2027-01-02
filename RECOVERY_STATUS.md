@@ -58,3 +58,12 @@ The repository is substantially documented for AI handoff, but it is not a full 
 - [x] Gmail Edge Function version 14 deployed and active.
 - [x] Vercel production deployment READY; production launchpad returned HTTP 200.
 - [ ] User must reconnect Google once to consent to the expanded Gmail metadata scope. A real end-to-end reply test is still required after consent; previously sent contacts without stored thread metadata cannot be retroactively guaranteed to thread.
+
+
+## AI provider recovery — 2027-01-02
+- [x] Recovered the canonical frontend and API proxy source from `Sohail-yt/sohail-outreach-os` on `main`.
+- [x] Added Groq and OpenRouter provider selection, key status, and structured generation/task routing in the frontend.
+- [x] Added exact Groq and OpenRouter HTTPS host/path allowlist entries to `api/ai-proxy.js`.
+- [x] Updated architecture and README provider documentation.
+- [ ] Production deployment and live-route smoke tests pending.
+- [ ] Successful AI calls with the user's own Groq/OpenRouter keys pending.
