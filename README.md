@@ -32,7 +32,7 @@ AI-assisted job application and outreach workspace.
 - Hosting/API: Vercel frontend hosting and Node.js serverless functions.
 - Database/auth: Supabase PostgreSQL, Supabase Auth, Row Level Security, Vault-backed RPCs.
 - Email: Google OAuth and Gmail API through a Supabase Edge Function.
-- AI: user-configured Gemini, OpenAI, DeepSeek, Cloudflare, Sarvam, APInex, Groq, and OpenRouter endpoints, subject to provider-specific feature support. Groq uses `llama-3.3-70b-versatile`; OpenRouter uses `meta-llama/llama-3.3-70b-instruct:free`.
+- AI: user-configured Gemini, OpenAI, DeepSeek, Cloudflare, Sarvam, APInex, Groq, and OpenRouter endpoints, subject to provider-specific feature support. Groq uses `openai/gpt-oss-120b`; OpenRouter uses `meta-llama/llama-3.3-70b-instruct:free`.
 - Browser persistence: localStorage plus authenticated Supabase collection sync.
 - AI provider resilience: transient 429/500/502/503/504 responses are retried up to three attempts with backoff.
 - Generation UX: after AI output and saves finish, the app switches to the applications view immediately without an artificial one-second pause; remote AI latency is provider-dependent.
