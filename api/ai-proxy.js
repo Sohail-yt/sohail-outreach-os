@@ -4,7 +4,9 @@ const ALLOWED_HOSTS = new Set([
   'api.deepseek.com',
   'api.cloudflare.com',
   'api.sarvam.ai',
-  'api.apinex.bond'
+  'api.apinex.bond',
+  'api.groq.com',
+  'openrouter.ai'
 ]);
 
 function allowedEndpoint(url) {
@@ -15,6 +17,8 @@ function allowedEndpoint(url) {
   if (url.hostname === 'api.deepseek.com') return p === '/chat/completions';
   if (url.hostname === 'api.sarvam.ai') return p === '/v2/chat/completions';
   if (url.hostname === 'api.apinex.bond') return p === '/v1/chat/completions' || p === '/v1/models';
+  if (url.hostname === 'api.groq.com') return p === '/openai/v1/chat/completions';
+  if (url.hostname === 'openrouter.ai') return p === '/api/v1/chat/completions';
   if (url.hostname === 'api.cloudflare.com') return /^\/client\/v4\/accounts\/[a-zA-Z0-9_-]+\/ai\/(websearch|v1\/chat\/completions)\/$/.test(p);
   return false;
 }
@@ -22,7 +26,7 @@ function allowedEndpoint(url) {
 module.exports = async function handler(req, res) {
   res.setHeader('Access-Control-Allow-Origin', '*');
   res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
-  res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization, x-goog-api-key, api-subscription-key, cf-aig-gateway-id');
+  res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization, x-goog-api-key, api-subscription-key, cf-aig-gateway-id, HTTP-Referer, X-Title');
   res.setHeader('Cache-Control', 'no-store');
 
   if (req.method === 'OPTIONS') return res.status(204).end();
