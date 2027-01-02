@@ -2,7 +2,7 @@
   "rewrites": [
     {
       "source": "/",
-      "destination": "/outputs/launchpad.html"
+      "destination": "/src/outputs/launchpad.html"
     }
   ]
 }
