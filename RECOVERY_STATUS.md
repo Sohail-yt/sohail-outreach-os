@@ -67,3 +67,9 @@ The repository is substantially documented for AI handoff, but it is not a full 
 - [x] Updated architecture and README provider documentation.
 - [ ] Production deployment and live-route smoke tests pending.
 - [ ] Successful AI calls with the user's own Groq/OpenRouter keys pending.
+
+
+## Groq model retirement fix — 2027-01-02
+- Replaced all three Groq model references with Groq's recommended `openai/gpt-oss-120b` production model.
+- Updated application generation, provider JSON, and research/task routing paths.
+- Gemini HTTP 429 is a separate quota/rate-limit issue and is not fixed by this model update.
